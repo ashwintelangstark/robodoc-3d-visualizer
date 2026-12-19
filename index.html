@@ -1,0 +1,2826 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RoboDoc MAYA+ — Interactive 3D Viewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-0: #0c131a;
+      --bg-1: #131e28;
+      --panel: rgba(19, 30, 40, 0.84);
+      --border: rgba(114, 154, 176, 0.24);
+      --border-strong: rgba(104, 197, 216, 0.55);
+      --accent: #38c6e0;
+      --accent-soft: rgba(56, 198, 224, 0.16);
+      --text: #eef5fa;
+      --muted: #98aebc;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 50% 0%, #192836 0%, #0d151d 55%, #090f15 100%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 22px 28px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    .title {
+      font-size: clamp(24px, 3.6vw, 36px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 3px 0 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .title .plus {
+      color: #25c5e6;
+      font-weight: 800;
+    }
+    .sub {
+      color: var(--muted);
+      margin: 0;
+      font-size: 14px;
+    }
+    .badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .badge {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: #c5dde7;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .stage {
+      height: min(74vh, 760px);
+      min-height: 460px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: radial-gradient(ellipse at 50% 42%, #3a4854 0%, #202c36 48%, #101820 86%);
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    #viewport {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #viewport:active { cursor: grabbing; }
+    .hud-top-left {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      pointer-events: none;
+    }
+    .pill {
+      background: rgba(12, 19, 26, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      color: #d8ecf5;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #27d39c;
+      box-shadow: 0 0 8px #27d39c;
+    }
+    .hud-bottom-right {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      background: rgba(12, 19, 26, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      color: #b4c8d4;
+      display: flex;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .hud-bottom-right strong { color: #eef6fb; font-weight: 600; }
+    .controls-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button, select {
+      border: 1px solid var(--border);
+      background: #1a2a35;
+      color: #f3faff;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    button:hover, select:hover {
+      background: #243b49;
+      border-color: rgba(104, 197, 216, 0.45);
+    }
+    button:active { transform: translateY(1px); }
+    button:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--border-strong);
+      color: #7ee4f7;
+    }
+    .slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      background: #16242e;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      color: #c2d7e3;
+      font-weight: 600;
+    }
+    .slider-wrap input[type="range"] {
+      width: 92px;
+      accent-color: #38c6e0;
+      cursor: pointer;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin: 12px 2px 0;
+      line-height: 1.55;
+    }
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(12, 19, 26, 0.9);
+      z-index: 5;
+      font-size: 14px;
+      color: #cfe4ef;
+      transition: opacity 0.3s ease;
+    }
+    .loading.hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top">
+      <div>
+        <div class="eyebrow">DataDice Technologies · Pin-to-Pin 3D Model</div>
+        <div class="title">RoboDoc MAYA<span class="plus">+</span></div>
+        <p class="sub">Interactive multi-view 3D reconstruction · Front, Back, Left &amp; Right reference-matched</p>
+      </div>
+      <div class="badges">
+        <span class="badge">Drag to orbit</span>
+        <span class="badge">Right-drag to pan</span>
+        <span class="badge">Scroll to zoom</span>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div id="loading" class="loading">Building RoboDoc MAYA+ 3D assembly…</div>
+      <canvas id="viewport" aria-label="Interactive 3D model of the RoboDoc MAYA+ healthcare kiosk robot"></canvas>
+      <div class="hud-top-left">
+        <span class="pill"><span class="dot"></span><span id="view-label">3/4 Hero View</span></span>
+      </div>
+      <div class="hud-bottom-right">
+        <span>Height <strong>1.20 m</strong></span>
+        <span>Track <strong>0.64 m</strong></span>
+        <span>Depth <strong>0.49 m</strong></span>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="btn-group" role="group" aria-label="Camera views">
+        <button id="btn-hero" class="active" type="button">3/4 Hero</button>
+        <button id="btn-front" type="button">Front</button>
+        <button id="btn-back" type="button">Back</button>
+        <button id="btn-left" type="button">Left Side</button>
+        <button id="btn-right" type="button">Right Side</button>
+        <button id="btn-top" type="button">Top</button>
+      </div>
+      <div class="btn-group">
+        <button id="btn-spin" type="button">Auto-rotate</button>
+        <label class="slider-wrap" title="Pan the upper camera head">
+          Head Pan
+          <input id="head-pan" type="range" min="-60" max="60" value="0" step="1" />
+        </label>
+        <select id="side-mode" aria-label="Side panel style" title="Side panel finish">
+          <option value="dual" selected>Sides: Ref Dual (L White / R Dark)</option>
+          <option value="dark">Sides: Both Dark Inset</option>
+          <option value="white">Sides: Both White Shell</option>
+        </select>
+        <button id="btn-export" type="button" title="Download this 3D robot as a GLB file">Export .GLB</button>
+      </div>
+    </div>
+
+    <p class="hint">
+      Keys <strong>1–6</strong> switch between 3/4 Hero, Front, Back, Left, Right, and Top views · <strong>Space</strong> toggles auto-rotate · <strong>R</strong> resets the camera.
+      Modeled pin-to-pin from all four reference views (pan-tilt optical head, angled 4-tile touchscreen UI, speaker &amp; sensor array, bolted side service hatches with rear latches, lockable rear battery bay, recessed power/DC/USB 3.0/RJ45/HDMI I/O panel, louvered front &amp; rear exhaust grilles, 8-bolt machined drive wheels, and rear swivel casters).
+    </p>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    // =========================================================================
+    // 1. RENDERER, SCENE, STUDIO ENVIRONMENT & LIGHTING
+    // =========================================================================
+    const canvas = document.getElementById('viewport');
+    const stageEl = canvas.parentElement;
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(stageEl.clientWidth, stageEl.clientHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x141d25);
+    scene.fog = new THREE.Fog(0x141d25, 4.2, 9.8);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.72;
+
+    const camera = new THREE.PerspectiveCamera(32, stageEl.clientWidth / stageEl.clientHeight, 0.05, 40);
+    camera.position.set(0.68, 0.74, 2.38);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.target.set(0, 0.60, 0);
+    controls.minDistance = 0.95;
+    controls.maxDistance = 5.2;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.minPolarAngle = 0.08;
+    controls.autoRotateSpeed = 1.35;
+
+    // Studio three-point + overhead clinical hallway illumination
+    const hemiLight = new THREE.HemisphereLight(0xf3f7fc, 0x26313c, 0.65);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.55);
+    keyLight.position.set(2.4, 3.8, 2.9);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 11;
+    const sExt = 1.15;
+    keyLight.shadow.camera.left = -sExt;
+    keyLight.shadow.camera.right = sExt;
+    keyLight.shadow.camera.top = sExt;
+    keyLight.shadow.camera.bottom = -sExt;
+    keyLight.shadow.bias = -0.00035;
+    keyLight.shadow.normalBias = 0.015;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xd9ecff, 0.78);
+    fillLight.position.set(-2.8, 2.2, 1.8);
+    scene.add(fillLight);
+
+    const rimBackLight = new THREE.DirectionalLight(0xeef5ff, 0.95);
+    rimBackLight.position.set(-1.2, 2.6, -3.2);
+    scene.add(rimBackLight);
+
+    const warmFloorBounce = new THREE.PointLight(0xffead2, 0.35, 3.8, 2);
+    warmFloorBounce.position.set(0.9, 0.25, 1.2);
+    scene.add(warmFloorBounce);
+
+    // Subtle studio floor with seamless cyclorama radial fade & shadow receiver
+    function createFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 1024;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(512, 512, 30, 512, 512, 512);
+      g.addColorStop(0.0, '#2c3742');
+      g.addColorStop(0.28, '#222c36');
+      g.addColorStop(0.62, '#18222b');
+      g.addColorStop(1.0, '#141d25');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Subtle architectural tile seams matching hospital floor feel
+      ctx.strokeStyle = 'rgba(255,255,255,0.032)';
+      ctx.lineWidth = 1.5;
+      for (let i = 128; i < 1024; i += 128) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      return tex;
+    }
+
+    const floorGeo = new THREE.CircleGeometry(6.5, 72);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: createFloorTexture(),
+      roughness: 0.52,
+      metalness: 0.05,
+      envMapIntensity: 0.35
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Soft ambient-occlusion shadow decal directly under robot chassis & tires
+    function createAOShadowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 512, 512);
+
+      // Main chassis soft contact shadow
+      const g = ctx.createRadialGradient(256, 256, 20, 256, 256, 230);
+      g.addColorStop(0.0, 'rgba(0,0,0,0.58)');
+      g.addColorStop(0.45, 'rgba(0,0,0,0.34)');
+      g.addColorStop(0.75, 'rgba(0,0,0,0.10)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Darker tire contact ovals
+      for (const sx of [136, 376]) {
+        const tg = ctx.createRadialGradient(sx, 278, 4, sx, 278, 62);
+        tg.addColorStop(0.0, 'rgba(0,0,0,0.68)');
+        tg.addColorStop(0.55, 'rgba(0,0,0,0.22)');
+        tg.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.ellipse(sx, 278, 36, 68, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      return tex;
+    }
+    const aoPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.18, 1.18),
+      new THREE.MeshBasicMaterial({
+        map: createAOShadowTexture(),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    aoPlane.rotation.x = -Math.PI / 2;
+    aoPlane.position.set(0, 0.0012, 0.01);
+    scene.add(aoPlane);
+
+    // =========================================================================
+    // 2. PROCEDURAL PBR TEXTURES (POWDER COAT, UI, LOGO, TIRE, BRUSHED HUB, VENTS)
+    // =========================================================================
+    function createPowderCoatBumpTexture(contrast = 16) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(256, 256);
+      const d = img.data;
+      let seed = 1337;
+      const rnd = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      for (let i = 0; i < d.length; i += 4) {
+        const v = 128 + (rnd() - 0.5) * contrast;
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 5);
+      return tex;
+    }
+
+    function createTouchscreenTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 1152;
+      const ctx = c.getContext('2d');
+
+      // Deep rich navy-slate display background matching reference photo
+      const bg = ctx.createLinearGradient(0, 0, 0, 1152);
+      bg.addColorStop(0, '#0f2034');
+      bg.addColorStop(0.55, '#0c1a2b');
+      bg.addColorStop(1, '#091422');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1024, 1152);
+
+      // Subtle vignette
+      const vig = ctx.createRadialGradient(512, 460, 120, 512, 576, 720);
+      vig.addColorStop(0, 'rgba(38, 78, 120, 0.12)');
+      vig.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, 1024, 1152);
+
+      // Header: RoboDoc MAYA+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#eef5fb';
+      ctx.font = '700 66px Inter, Arial, sans-serif';
+      ctx.fillText('RoboDoc', 492, 134);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 124px Inter, Arial, sans-serif';
+      ctx.fillText('MAYA', 474, 248);
+
+      // Cyan medical cross "+" raised at upper-right of MAYA
+      const drawPlus = (cx, cy, armLen, thick, fill, stroke = null) => {
+        ctx.save();
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.roundRect(cx - thick / 2, cy - armLen / 2, thick, armLen, 6);
+        ctx.roundRect(cx - armLen / 2, cy - thick / 2, armLen, thick, 6);
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+      drawPlus(712, 204, 86, 30, '#22c5e8');
+
+      // Helper for rounded tile
+      const drawTile = (x, y, w, h, colorTop, colorBot) => {
+        const g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, colorTop);
+        g.addColorStop(1, colorBot);
+        ctx.save();
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 34);
+        ctx.fill();
+        // Crisp inner top edge highlight
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      const padX = 76;
+      const gap = 42;
+      const tileW = (1024 - padX * 2 - gap) / 2; // 415
+      const tileH = 310;
+      const row1Y = 398;
+      const row2Y = row1Y + tileH + gap;
+
+      // 1. Emergency (Deep Saturated Red)
+      drawTile(padX, row1Y, tileW, tileH, '#c92629', '#ab1d20');
+      drawPlus(padX + tileW / 2, row1Y + 122, 112, 38, '#ffffff');
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 52px Inter, Arial, sans-serif';
+      ctx.fillText('Emergency', padX + tileW / 2, row1Y + 246);
+
+      // 2. Pharmacy (Rich Amber-Gold)
+      const col2X = padX + tileW + gap;
+      drawTile(col2X, row1Y, tileW, tileH, '#d69d09', '#b58206');
+      // Two tilted pill capsules + round tablet icon
+      ctx.save();
+      ctx.translate(col2X + tileW / 2 - 12, row1Y + 116);
+      ctx.rotate(-0.72);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 9;
+      ctx.fillStyle = '#ffffff';
+      // Capsule body
+      ctx.beginPath();
+      ctx.roundRect(-52, -23, 104, 46, 23);
+      ctx.stroke();
+      // Filled half of capsule
+      ctx.beginPath();
+      ctx.roundRect(-52, -23, 52, 46, [23, 0, 0, 23]);
+      ctx.fill();
+      ctx.restore();
+      // Small round pill beside capsule
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(col2X + tileW / 2 + 34, row1Y + 146, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#dca610';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(col2X + tileW / 2 + 16, row1Y + 136);
+      ctx.lineTo(col2X + tileW / 2 + 52, row1Y + 156);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 50px Inter, Arial, sans-serif';
+      ctx.fillText('Pharmacy', col2X + tileW / 2, row1Y + 244);
+
+      // 3. First Aid (Rich Emerald Green) with crisp angled leaf icon
+      drawTile(padX, row2Y, tileW, tileH, '#1d8641', '#156932');
+      ctx.save();
+      ctx.translate(padX + tileW / 2, row2Y + 124);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-48, 36);
+      ctx.bezierCurveTo(-56, -24, 4, -56, 54, -48);
+      ctx.bezierCurveTo(46, 12, 8, 52, -48, 36);
+      ctx.closePath();
+      ctx.fill();
+      // Inner vein cutout
+      ctx.strokeStyle = '#208343';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-44, 34);
+      ctx.quadraticCurveTo(-2, -2, 34, -30);
+      ctx.stroke();
+      // Stem
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(-54, 44);
+      ctx.lineTo(-34, 24);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 50px Inter, Arial, sans-serif';
+      ctx.fillText('First Aid', padX + tileW / 2, row2Y + 244);
+
+      // 4. Mental Health (Rich Royal Blue) with symmetric brain icon
+      drawTile(col2X, row2Y, tileW, tileH, '#1268d6', '#0d51ab');
+      ctx.save();
+      ctx.translate(col2X + tileW / 2, row2Y + 120);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.scale(s, 1);
+        // Outer hemisphere silhouette
+        ctx.beginPath();
+        ctx.moveTo(6, -42);
+        ctx.bezierCurveTo(32, -48, 54, -26, 48, -4);
+        ctx.bezierCurveTo(60, 12, 48, 42, 24, 44);
+        ctx.bezierCurveTo(14, 48, 6, 40, 6, 30);
+        ctx.lineTo(6, -42);
+        ctx.stroke();
+        // Inner cortical folds
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(22, -24);
+        ctx.quadraticCurveTo(34, -14, 22, -4);
+        ctx.moveTo(34, 10);
+        ctx.quadraticCurveTo(22, 16, 26, 28);
+        ctx.moveTo(6, 4);
+        ctx.lineTo(22, 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 47px Inter, Arial, sans-serif';
+      ctx.fillText('Mental Health', col2X + tileW / 2, row2Y + 244);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      return tex;
+    }
+
+    function createFrontLogoTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 1024, 512);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0c1e33';
+      ctx.font = '800 112px Inter, Arial, sans-serif';
+      ctx.fillText('RoboDoc', 444, 174);
+
+      ctx.font = '800 188px Inter, Arial, sans-serif';
+      ctx.fillText('MAYA', 436, 338);
+
+      // Vivid cyan medical cross with bold dark navy outline (exact match to front_base.png!)
+      const cx = 782, cy = 244, arm = 136, thick = 46;
+      const traceCross = () => {
+        const hw = thick / 2, hl = arm / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - hw, cy - hl);
+        ctx.lineTo(cx + hw, cy - hl);
+        ctx.lineTo(cx + hw, cy - hw);
+        ctx.lineTo(cx + hl, cy - hw);
+        ctx.lineTo(cx + hl, cy + hw);
+        ctx.lineTo(cx + hw, cy + hw);
+        ctx.lineTo(cx + hw, cy + hl);
+        ctx.lineTo(cx - hw, cy + hl);
+        ctx.lineTo(cx - hw, cy + hw);
+        ctx.lineTo(cx - hl, cy + hw);
+        ctx.lineTo(cx - hl, cy - hw);
+        ctx.lineTo(cx - hw, cy - hw);
+        ctx.closePath();
+      };
+      traceCross();
+      ctx.fillStyle = '#1cb8dc';
+      ctx.fill();
+      ctx.lineWidth = 13;
+      ctx.strokeStyle = '#0c1e33';
+      ctx.lineJoin = 'miter';
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      return tex;
+    }
+
+    // Perforated vent texture generator (crisp recessed holes with realistic sheet-metal rim lighting!)
+    function createPerforationTexture({
+      cols = 16,
+      rows = 8,
+      staggered = true,
+      shape = 'rect', // 'rect' | 'hex' | 'oval' | 'trapezoid'
+      holeRatio = 0.56,
+      rimLight = 'rgba(255,255,255,0.22)',
+      padX = 0.08,
+      padY = 0.08
+    }) {
+      const W = 1024, H = Math.round(1024 * (rows / cols) * 1.05);
+      const c = document.createElement('canvas');
+      c.width = W; c.height = Math.max(256, H);
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      const usableW = c.width * (1 - padX * 2);
+      const usableH = c.height * (1 - padY * 2);
+      const stepX = usableW / Math.max(1, cols - 1);
+      const stepY = usableH / Math.max(1, rows - 1);
+      const r = Math.min(stepX, stepY) * holeRatio * 0.5;
+
+      const cxMid = c.width * 0.5;
+      const cyMid = c.height * 0.5;
+
+      for (let row = 0; row < rows; row++) {
+        const y = c.height * padY + row * stepY;
+        const ny = rows > 1 ? (row / (rows - 1)) * 2 - 1 : 0; // -1 top .. +1 bottom
+        const offsetX = staggered && (row % 2 === 1) ? stepX * 0.5 : 0;
+
+        for (let col = 0; col < cols; col++) {
+          const x = c.width * padX + col * stepX + offsetX;
+          if (x > c.width * (1 - padX) + stepX * 0.15) continue;
+          const nx = (x - cxMid) / (usableW * 0.52);
+
+          if (shape === 'hex') {
+            if (Math.abs(nx) + Math.abs(ny) * 0.58 > 1.06) continue;
+          } else if (shape === 'pill') {
+            // Wide flat-topped stadium/rounded-hex vent cluster (matches head rear & head side photos!)
+            if (Math.abs(ny) > 0.72 && Math.abs(nx) > 0.86) continue;
+            if (Math.abs(ny) > 0.92 && Math.abs(nx) > 0.76) continue;
+          } else if (shape === 'trapezoid') {
+            // Left edge tapers inward toward top (matches sloped front of side_dark)
+            const leftLimit = -0.78 - (ny + 1) * 0.14;
+            if (nx < leftLimit || nx > 1.02) continue;
+          }
+
+          // Subtle bottom rim chamfer highlight
+          if (rimLight) {
+            ctx.fillStyle = rimLight;
+            ctx.beginPath();
+            ctx.arc(x, y + r * 0.14, r * 1.04, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Deep pitch-black perforated hole interior
+          ctx.fillStyle = '#020304';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      return tex;
+    }
+
+    // Rubber tire tread bump + color texture (dual circumferential grooves + angled tread blocks)
+    function createTireTreadTextures() {
+      const W = 1024, H = 512;
+      const cCol = document.createElement('canvas');
+      cCol.width = W; cCol.height = H;
+      const ctxC = cCol.getContext('2d');
+
+      const cBump = document.createElement('canvas');
+      cBump.width = W; cBump.height = H;
+      const ctxB = cBump.getContext('2d');
+
+      // Base rubber
+      ctxC.fillStyle = '#202226';
+      ctxC.fillRect(0, 0, W, H);
+      ctxB.fillStyle = '#d4d4d4';
+      ctxB.fillRect(0, 0, W, H);
+
+      // Tread occupies center band of U/V (V = 0.22..0.78 on Lathe profile)
+      const tTop = Math.round(H * 0.20);
+      const tBot = Math.round(H * 0.80);
+      const tH = tBot - tTop;
+
+      // Twin circumferential water channels
+      const ch1 = tTop + tH * 0.36;
+      const ch2 = tTop + tH * 0.64;
+      for (const cy of [ch1, ch2]) {
+        ctxC.fillStyle = '#0d0e10';
+        ctxC.fillRect(0, cy - 10, W, 20);
+        ctxB.fillStyle = '#222222';
+        ctxB.fillRect(0, cy - 10, W, 20);
+      }
+
+      // Angled shoulder & center tread grooves
+      const blocks = 32;
+      const step = W / blocks;
+      ctxC.strokeStyle = '#0f1012';
+      ctxB.strokeStyle = '#282828';
+      ctxC.lineWidth = 9;
+      ctxB.lineWidth = 9;
+      for (let i = 0; i < blocks; i++) {
+        const x = i * step;
+        // Left shoulder sipes
+        ctxC.beginPath(); ctxC.moveTo(x, tTop); ctxC.lineTo(x + step * 0.35, ch1); ctxC.stroke();
+        ctxB.beginPath(); ctxB.moveTo(x, tTop); ctxB.lineTo(x + step * 0.35, ch1); ctxB.stroke();
+        // Right shoulder sipes
+        ctxC.beginPath(); ctxC.moveTo(x + step * 0.5, tBot); ctxC.lineTo(x + step * 0.85, ch2); ctxC.stroke();
+        ctxB.beginPath(); ctxB.moveTo(x + step * 0.5, tBot); ctxB.lineTo(x + step * 0.85, ch2); ctxB.stroke();
+        // Center staggered ribs
+        ctxC.lineWidth = 6; ctxB.lineWidth = 6;
+        ctxC.beginPath(); ctxC.moveTo(x + step * 0.2, ch1 + 6); ctxC.lineTo(x + step * 0.6, ch2 - 6); ctxC.stroke();
+        ctxB.beginPath(); ctxB.moveTo(x + step * 0.2, ch1 + 6); ctxB.lineTo(x + step * 0.6, ch2 - 6); ctxB.stroke();
+        ctxC.lineWidth = 9; ctxB.lineWidth = 9;
+      }
+
+      // Subtle concentric sidewall moulding ribs
+      for (const ry of [H * 0.11, H * 0.15, H * 0.85, H * 0.89]) {
+        ctxB.fillStyle = '#9c9c9c';
+        ctxB.fillRect(0, ry - 2, W, 4);
+      }
+
+      const map = new THREE.CanvasTexture(cCol);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = THREE.RepeatWrapping;
+      map.anisotropy = maxAniso;
+
+      const bumpMap = new THREE.CanvasTexture(cBump);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.anisotropy = maxAniso;
+      return { map, bumpMap };
+    }
+
+    // Radial lathe-brushed aluminum hub texture
+    function createBrushedHubTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c9ced4';
+      ctx.fillRect(0, 0, 512, 512);
+      const cx = 256, cy = 256;
+      for (let r = 8; r < 252; r += 2) {
+        const shade = 192 + Math.round(Math.sin(r * 0.7) * 14 + Math.cos(r * 1.9) * 8);
+        ctx.strokeStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Subtle radial machined specular sheen
+      const g = ctx.createRadialGradient(cx, cy, 12, cx, cy, 240);
+      g.addColorStop(0.0, 'rgba(255,255,255,0.22)');
+      g.addColorStop(0.55, 'rgba(180,190,200,0.04)');
+      g.addColorStop(1.0, 'rgba(80,90,100,0.22)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      return tex;
+    }
+
+    // Red rocker switch face texture ("|" and "O")
+    function createRockerSwitchTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, '#e3342c');
+      g.addColorStop(0.5, '#c41d18');
+      g.addColorStop(1, '#991410');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 256);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      // "|" mark at top
+      ctx.beginPath();
+      ctx.moveTo(64, 48);
+      ctx.lineTo(64, 96);
+      ctx.stroke();
+      // "O" mark at bottom
+      ctx.beginPath();
+      ctx.arc(64, 186, 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 3. SHARED PHYSICAL MATERIALS
+    // =========================================================================
+    const powderBump = createPowderCoatBumpTexture(14);
+    const darkPowderBump = createPowderCoatBumpTexture(22);
+
+    const matWhiteShell = new THREE.MeshStandardMaterial({
+      color: 0xe3e5e7,
+      roughness: 0.42,
+      metalness: 0.05,
+      bumpMap: powderBump,
+      bumpScale: 0.00045
+    });
+
+    const matWhiteHead = new THREE.MeshStandardMaterial({
+      color: 0xe8eaec,
+      roughness: 0.34,
+      metalness: 0.05,
+      bumpMap: powderBump,
+      bumpScale: 0.0003
+    });
+
+    const matCharcoal = new THREE.MeshStandardMaterial({
+      color: 0x2c3035,
+      roughness: 0.56,
+      metalness: 0.14,
+      bumpMap: darkPowderBump,
+      bumpScale: 0.00075
+    });
+
+    const matCharcoalDeep = new THREE.MeshStandardMaterial({
+      color: 0x1c1f23,
+      roughness: 0.50,
+      metalness: 0.18
+    });
+
+    const matMatteBlack = new THREE.MeshStandardMaterial({
+      color: 0x121417,
+      roughness: 0.62,
+      metalness: 0.16
+    });
+
+    const matAnodizedBlack = new THREE.MeshStandardMaterial({
+      color: 0x16191d,
+      roughness: 0.28,
+      metalness: 0.55
+    });
+
+    const matVisorBlack = new THREE.MeshPhysicalMaterial({
+      color: 0x0b0d10,
+      roughness: 0.14,
+      metalness: 0.08,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12
+    });
+
+    const matGlassLens = new THREE.MeshPhysicalMaterial({
+      color: 0x0d1b30,
+      roughness: 0.04,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      reflectivity: 1.0,
+      ior: 1.52
+    });
+
+    const matStainless = new THREE.MeshStandardMaterial({
+      color: 0xd6dce2,
+      roughness: 0.24,
+      metalness: 0.88
+    });
+
+    const matChrome = new THREE.MeshStandardMaterial({
+      color: 0xe6ebf0,
+      roughness: 0.14,
+      metalness: 0.94
+    });
+
+    const matAluminumRim = new THREE.MeshStandardMaterial({
+      color: 0xd0d5dc,
+      roughness: 0.22,
+      metalness: 0.86
+    });
+
+    const matBrushedHub = new THREE.MeshStandardMaterial({
+      map: createBrushedHubTexture(),
+      roughness: 0.28,
+      metalness: 0.84
+    });
+
+    const tireTextures = createTireTreadTextures();
+    const matRubberTire = new THREE.MeshStandardMaterial({
+      map: tireTextures.map,
+      bumpMap: tireTextures.bumpMap,
+      bumpScale: 0.0042,
+      roughness: 0.80,
+      metalness: 0.04
+    });
+
+    const matUsbBlue = new THREE.MeshStandardMaterial({
+      color: 0x1869d6,
+      roughness: 0.35,
+      metalness: 0.08
+    });
+
+    const matLedGreen = new THREE.MeshStandardMaterial({
+      color: 0x3be865,
+      emissive: 0x1fd14c,
+      emissiveIntensity: 0.9,
+      roughness: 0.25
+    });
+
+    const matLedAmber = new THREE.MeshStandardMaterial({
+      color: 0xf0b22a,
+      emissive: 0xd48e0e,
+      emissiveIntensity: 0.55,
+      roughness: 0.25
+    });
+
+    // =========================================================================
+    // 4. GEOMETRY HELPERS (ROUNDED RECTS, LOFTED TAPERED HULL, SCREWS, LOUVERS)
+    // =========================================================================
+    function createRoundedRectShape(w, h, r) {
+      const s = new THREE.Shape();
+      const hw = w / 2, hh = h / 2;
+      const cr = Math.min(r, hw, hh);
+      s.moveTo(-hw + cr, -hh);
+      s.lineTo(hw - cr, -hh);
+      s.quadraticCurveTo(hw, -hh, hw, -hh + cr);
+      s.lineTo(hw, hh - cr);
+      s.quadraticCurveTo(hw, hh, hw - cr, hh);
+      s.lineTo(-hw + cr, hh);
+      s.quadraticCurveTo(-hw, hh, -hw, hh - cr);
+      s.lineTo(-hw, -hh + cr);
+      s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
+      return s;
+    }
+
+    function createRoundedPolygonShape(pts, r) {
+      const s = new THREE.Shape();
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const pPrev = pts[(i - 1 + n) % n];
+        const pCurr = pts[i];
+        const pNext = pts[(i + 1) % n];
+        const v1 = new THREE.Vector2(pPrev[0] - pCurr[0], pPrev[1] - pCurr[1]);
+        const v2 = new THREE.Vector2(pNext[0] - pCurr[0], pNext[1] - pCurr[1]);
+        const l1 = v1.length(), l2 = v2.length();
+        const rad = Math.min(r, l1 * 0.45, l2 * 0.45);
+        v1.normalize().multiplyScalar(rad);
+        v2.normalize().multiplyScalar(rad);
+        const start = new THREE.Vector2(pCurr[0] + v1.x, pCurr[1] + v1.y);
+        const end = new THREE.Vector2(pCurr[0] + v2.x, pCurr[1] + v2.y);
+        if (i === 0) s.moveTo(start.x, start.y);
+        else s.lineTo(start.x, start.y);
+        s.quadraticCurveTo(pCurr[0], pCurr[1], end.x, end.y);
+      }
+      s.closePath();
+      return s;
+    }
+
+    // Reusable stainless button-head fastener with tiny recessed hex socket
+    const screwCapGeo = new THREE.SphereGeometry(0.0046, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    screwCapGeo.scale(1, 0.52, 1);
+    const screwWasherGeo = new THREE.CylinderGeometry(0.0056, 0.0058, 0.0012, 14);
+    const screwSocketGeo = new THREE.CylinderGeometry(0.0019, 0.0019, 0.0014, 6);
+
+    function createScrew(scale = 1.0) {
+      const g = new THREE.Group();
+      const w = new THREE.Mesh(screwWasherGeo, matStainless);
+      w.rotation.x = Math.PI / 2;
+      w.position.z = 0.0006;
+      g.add(w);
+
+      const cap = new THREE.Mesh(screwCapGeo, matChrome);
+      cap.rotation.x = Math.PI / 2;
+      cap.position.z = 0.0009;
+      g.add(cap);
+
+      const sock = new THREE.Mesh(screwSocketGeo, matMatteBlack);
+      sock.rotation.x = Math.PI / 2;
+      sock.position.z = 0.0031;
+      g.add(sock);
+
+      g.scale.setScalar(scale);
+      return g;
+    }
+
+    // Recessed louvered grille (used on front lower bumper & rear lower base)
+    function createLouverGrille(width, height, slotCount, cornerR = 0.008) {
+      const g = new THREE.Group();
+      // Subtle inset surround frame
+      const outerShape = createRoundedRectShape(width, height, cornerR);
+      const innerHole = createRoundedRectShape(width - 0.014, height - 0.014, Math.max(0.004, cornerR - 0.004));
+      outerShape.holes.push(innerHole);
+      const frameGeo = new THREE.ExtrudeGeometry(outerShape, {
+        depth: 0.003,
+        bevelEnabled: true,
+        bevelThickness: 0.0012,
+        bevelSize: 0.0012,
+        bevelSegments: 2
+      });
+      const frame = new THREE.Mesh(frameGeo, matCharcoalDeep);
+      frame.position.z = -0.001;
+      g.add(frame);
+
+      // Matte backplate inside frame
+      const backPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(width - 0.010, height - 0.010),
+        matCharcoal
+      );
+      backPlane.position.z = 0.0005;
+      g.add(backPlane);
+
+      // Crisp dark horizontal louver slots with slight recessed shadow
+      const slotW = width - 0.026;
+      const totalSlotsH = height - 0.024;
+      const pitch = totalSlotsH / slotCount;
+      const slotH = pitch * 0.50;
+
+      for (let i = 0; i < slotCount; i++) {
+        const sy = (totalSlotsH / 2) - pitch * (i + 0.5);
+        const sShape = createRoundedRectShape(slotW, slotH, slotH * 0.45);
+        const sMesh = new THREE.Mesh(
+          new THREE.ShapeGeometry(sShape),
+          matMatteBlack
+        );
+        sMesh.position.set(0, sy, 0.0014);
+        g.add(sMesh);
+
+        // Subtle beveled louver slat edge under each slot
+        const slat = new THREE.Mesh(
+          new THREE.BoxGeometry(slotW + 0.002, pitch * 0.14, 0.0025),
+          matCharcoalDeep
+        );
+        slat.position.set(0, sy - slotH * 0.56, 0.0014);
+        g.add(slat);
+      }
+      return g;
+    }
+
+    // =========================================================================
+    // 5. EXACT PARAMETRIC DIMENSIONS OF ROBODOC MAYA+
+    // =========================================================================
+    const DIM = {
+      // Elevations (meters from floor Y = 0)
+      yBaseBot: 0.055,
+      yBaseTop: 0.214,
+      yCollarTop: 0.272,
+      yTorsoTop: 0.978,
+      yNeckBaseTop: 1.002,
+      yNeckStemTop: 1.035,
+      yHeadBot: 1.051,
+      yHeadTop: 1.200,
+
+      // Torso widths (half-width X)
+      xHalfBot: 0.248,
+      xHalfTop: 0.178,
+
+      // Torso depths (Z: front +Z, back -Z)
+      zFrontBot: 0.240,
+      zFrontTop: 0.036,
+      zBackBot: -0.242,
+      zBackTop: -0.228,
+
+      // Lower chassis
+      xBaseHalf: 0.236,
+      zBaseFront: 0.246,
+      zBaseBack: -0.242,
+
+      // Drive wheels & rear casters
+      rWheel: 0.121,
+      wWheel: 0.080,
+      xWheel: 0.278,
+      zWheel: 0.036,
+      rCaster: 0.028,
+      xCaster: 0.148,
+      zCaster: -0.194,
+
+      // Head center & dimensions
+      zHead: -0.095,
+      wHead: 0.336,
+      hHead: 0.149,
+      dHead: 0.264
+    };
+
+    const torsoH = DIM.yTorsoTop - DIM.yCollarTop; // 0.706 m
+    const angleFront = Math.atan((DIM.zFrontBot - DIM.zFrontTop) / torsoH); // 16.12 deg
+    const angleSide = Math.atan((DIM.xHalfBot - DIM.xHalfTop) / torsoH);    // 5.66 deg
+    const angleBack = Math.atan((DIM.zBackTop - DIM.zBackBot) / torsoH);    // 1.14 deg
+
+    const xHalfAtY = (y) => {
+      const t = THREE.MathUtils.clamp((y - DIM.yCollarTop) / torsoH, 0, 1);
+      return THREE.MathUtils.lerp(DIM.xHalfBot, DIM.xHalfTop, t);
+    };
+    const zFrontAtY = (y) => {
+      const t = THREE.MathUtils.clamp((y - DIM.yCollarTop) / torsoH, 0, 1);
+      return THREE.MathUtils.lerp(DIM.zFrontBot, DIM.zFrontTop, t);
+    };
+    const zBackAtY = (y) => {
+      const t = THREE.MathUtils.clamp((y - DIM.yCollarTop) / torsoH, 0, 1);
+      return THREE.MathUtils.lerp(DIM.zBackBot, DIM.zBackTop, t);
+    };
+
+    // =========================================================================
+    // 6. BUILD MASTER ROBOT ASSEMBLY
+    // =========================================================================
+    const robot = new THREE.Group();
+    robot.name = 'RoboDoc_MAYA_Plus';
+    scene.add(robot);
+
+    // -------------------------------------------------------------------------
+    // 6A. SMOOTH LOFTED ROUNDED-CORNER UPPER TORSO SHELL (Y = 0.272 .. 0.978)
+    // -------------------------------------------------------------------------
+    function buildLoftedTorsoGeometry() {
+      // Vertical ring heights with dense fillet curve near top shoulder & crisp bevel at bottom
+      const yRings = [];
+      const topFilletH = 0.022;
+      const yStraightTop = DIM.yTorsoTop - topFilletH;
+
+      // Bottom subtle chamfer seam (0.272 .. 0.275)
+      yRings.push({ y: DIM.yCollarTop, inset: 0.0025 });
+      yRings.push({ y: DIM.yCollarTop + 0.003, inset: 0.0 });
+
+      // Main linear tapered body (8 intermediate rings for smooth shading)
+      const bodySteps = 10;
+      for (let i = 1; i <= bodySteps; i++) {
+        const y = THREE.MathUtils.lerp(DIM.yCollarTop + 0.003, yStraightTop, i / bodySteps);
+        yRings.push({ y, inset: 0.0 });
+      }
+
+      // Smooth rounded top shoulder fillet curving into flat top deck
+      const filletSteps = 7;
+      for (let i = 1; i <= filletSteps; i++) {
+        const a = (i / filletSteps) * (Math.PI * 0.5);
+        const y = yStraightTop + Math.sin(a) * topFilletH;
+        const inset = (1 - Math.cos(a)) * topFilletH;
+        yRings.push({ y, inset });
+      }
+
+      // Perimeter ring generator (rounded rectangle in XZ plane)
+      const cornerSegs = 6;
+      const ringPointCount = 4 * (cornerSegs + 1);
+      const getRingPoints = (y, inset) => {
+        const xH = Math.max(0.02, xHalfAtY(y) - inset);
+        const zF = zFrontAtY(y) - inset;
+        const zB = zBackAtY(y) + inset;
+        const r = Math.max(0.004, 0.017 - inset * 0.45);
+
+        const corners = [
+          { cx: xH - r, cz: zF - r, a0: 0, a1: Math.PI * 0.5 },             // +X, +Z
+          { cx: -xH + r, cz: zF - r, a0: Math.PI * 0.5, a1: Math.PI },      // -X, +Z
+          { cx: -xH + r, cz: zB + r, a0: Math.PI, a1: Math.PI * 1.5 },      // -X, -Z
+          { cx: xH - r, cz: zB + r, a0: Math.PI * 1.5, a1: Math.PI * 2 }    // +X, -Z
+        ];
+        const pts = [];
+        for (const c of corners) {
+          for (let s = 0; s <= cornerSegs; s++) {
+            const ang = THREE.MathUtils.lerp(c.a0, c.a1, s / cornerSegs);
+            pts.push(new THREE.Vector3(c.cx + Math.cos(ang) * r, y, c.cz + Math.sin(ang) * r));
+          }
+        }
+        return pts;
+      };
+
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      const rings = yRings.map((r) => getRingPoints(r.y, r.inset));
+      for (let ri = 0; ri < rings.length; ri++) {
+        const pts = rings[ri];
+        const vCoord = ri / (rings.length - 1);
+        for (let pi = 0; pi < ringPointCount; pi++) {
+          const p = pts[pi];
+          positions.push(p.x, p.y, p.z);
+          uvs.push(pi / ringPointCount, vCoord);
+        }
+      }
+
+      for (let ri = 0; ri < rings.length - 1; ri++) {
+        const rowA = ri * ringPointCount;
+        const rowB = (ri + 1) * ringPointCount;
+        for (let pi = 0; pi < ringPointCount; pi++) {
+          const next = (pi + 1) % ringPointCount;
+          const a = rowA + pi;
+          const b = rowA + next;
+          const c = rowB + next;
+          const d = rowB + pi;
+          // Outward-facing winding (CCW viewed from outside)
+          indices.push(a, d, b);
+          indices.push(b, d, c);
+        }
+      }
+
+      // Close top cap
+      const topCenterIdx = positions.length / 3;
+      const topRing = rings[rings.length - 1];
+      const topZMid = (zFrontAtY(DIM.yTorsoTop) + zBackAtY(DIM.yTorsoTop)) * 0.5;
+      positions.push(0, DIM.yTorsoTop, topZMid);
+      uvs.push(0.5, 0.5);
+      const lastRow = (rings.length - 1) * ringPointCount;
+      for (let pi = 0; pi < ringPointCount; pi++) {
+        const next = (pi + 1) % ringPointCount;
+        indices.push(lastRow + pi, topCenterIdx, lastRow + next);
+      }
+
+      // Close bottom cap
+      const botCenterIdx = positions.length / 3;
+      positions.push(0, DIM.yCollarTop, 0);
+      uvs.push(0.5, 0.5);
+      for (let pi = 0; pi < ringPointCount; pi++) {
+        const next = (pi + 1) % ringPointCount;
+        indices.push(pi, next, botCenterIdx);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const torsoMesh = new THREE.Mesh(buildLoftedTorsoGeometry(), matWhiteShell);
+    torsoMesh.castShadow = true;
+    torsoMesh.receiveShadow = true;
+    robot.add(torsoMesh);
+
+    // Dark recessed top deck insert sitting cleanly on the flat top shoulder
+    const topDeckShape = createRoundedRectShape(0.285, 0.205, 0.022);
+    const topDeckGeo = new THREE.ExtrudeGeometry(topDeckShape, {
+      depth: 0.006,
+      bevelEnabled: true,
+      bevelThickness: 0.002,
+      bevelSize: 0.002,
+      bevelSegments: 2
+    });
+    topDeckGeo.rotateX(Math.PI / 2);
+    const topDeck = new THREE.Mesh(topDeckGeo, matCharcoalDeep);
+    topDeck.position.set(0, DIM.yTorsoTop + 0.004, DIM.zHead);
+    topDeck.castShadow = true;
+    topDeck.receiveShadow = true;
+    robot.add(topDeck);
+
+    // Fine hairline panel seam groove between upper torso and lower white collar
+    const waistSeam = new THREE.Mesh(
+      new THREE.BoxGeometry(DIM.xHalfBot * 2 + 0.0008, 0.0016, (DIM.zFrontBot - DIM.zBackBot) + 0.0008),
+      new THREE.MeshStandardMaterial({ color: 0x5c626a, roughness: 0.85, metalness: 0.05 })
+    );
+    waistSeam.position.set(0, DIM.yCollarTop - 0.0008, (DIM.zFrontBot + DIM.zBackBot) * 0.5);
+    robot.add(waistSeam);
+
+    // -------------------------------------------------------------------------
+    // 6B. LOWER WHITE COLLAR & DARK LOWER CHASSIS WITH REAL 3D WHEEL ARCHES
+    // -------------------------------------------------------------------------
+    // Side-profile shapes in (Z, Y) plane extruded along X so wheel arches are true 3D cutouts!
+    function buildLowerCollarAndBase() {
+      const archR = DIM.rWheel + 0.017; // 0.138 m clean wheel clearance arch
+      const zC = DIM.zWheel;            // +0.036
+      const yC = DIM.rWheel;            // 0.121
+      const yColBot = DIM.yBaseTop;     // 0.214
+      const yColTop = DIM.yCollarTop;   // 0.272
+
+      // Compute exact Z intercepts where wheel arch meets Y = yColBot
+      const dyBot = yColBot - yC;       // 0.093
+      const dxArch = Math.sqrt(Math.max(0.0001, archR * archR - dyBot * dyBot)); // ~0.102
+      const zArchBack = zC - dxArch;
+      const zArchFront = zC + dxArch;
+      const aFront = Math.atan2(dyBot, dxArch);
+      const aBack = Math.PI - aFront;
+
+      // 1. White Lower Collar Band (Y = 0.214 .. 0.272) with real arch over wheels!
+      const collarShape = new THREE.Shape();
+      collarShape.moveTo(DIM.zBaseBack, yColBot);
+      collarShape.lineTo(zArchBack, yColBot);
+      // Curved wheel arch rising to yC + archR = 0.259
+      collarShape.absarc(zC, yC, archR, aBack, aFront, true);
+      collarShape.lineTo(DIM.zBaseFront, yColBot);
+      collarShape.lineTo(DIM.zFrontBot, yColTop);
+      collarShape.lineTo(DIM.zBackBot, yColTop);
+      collarShape.closePath();
+
+      const collarWidth = DIM.xHalfBot * 2 - 0.008;
+      const collarGeo = new THREE.ExtrudeGeometry(collarShape, {
+        depth: collarWidth,
+        bevelEnabled: true,
+        bevelThickness: 0.004,
+        bevelSize: 0.003,
+        bevelSegments: 3
+      });
+      // Map Extrude (x=Z, y=Y, z=extrusion) -> World (X, Y, Z)
+      collarGeo.translate(0, 0, -collarWidth / 2);
+      collarGeo.rotateY(-Math.PI / 2); // now local +X (Z) -> +Z! Wait: rotateY(-PI/2) maps (x,y,z) -> (-z, y, x)! Let's verify:
+      // cos(-90)=0, sin(-90)=-1 => x' = x*0 + z*(-1) = -z, z' = -x*(-1) + z*0 = +x!
+      // YES! x (which was Z_coord) becomes +Z, and z (extrusion along width) becomes -X (symmetric around 0)!
+      const collarMesh = new THREE.Mesh(collarGeo, matWhiteShell);
+      collarMesh.castShadow = true;
+      collarMesh.receiveShadow = true;
+      robot.add(collarMesh);
+
+      // 2. Dark Charcoal Lower Base Skirt (Y = 0.055 .. 0.214) with full wheel-well cutouts!
+      // Front bumper section (in front of wheel well)
+      const zWellFront = zC + DIM.rWheel + 0.015; // +0.172
+      const zWellBack = zC - DIM.rWheel - 0.015;  // -0.100
+
+      const baseFrontShape = new THREE.Shape();
+      baseFrontShape.moveTo(zWellFront, DIM.yBaseBot);
+      baseFrontShape.lineTo(DIM.zBaseFront, DIM.yBaseBot);
+      baseFrontShape.lineTo(DIM.zBaseFront, yColBot);
+      baseFrontShape.lineTo(zArchFront, yColBot);
+      // Follow outer arc down to wheel centerline then straight down
+      baseFrontShape.absarc(zC, yC, archR, aFront, 0, true);
+      baseFrontShape.lineTo(zWellFront, DIM.yBaseBot);
+      baseFrontShape.closePath();
+
+      const baseWidth = DIM.xBaseHalf * 2 - 0.006;
+      const baseFrontGeo = new THREE.ExtrudeGeometry(baseFrontShape, {
+        depth: baseWidth,
+        bevelEnabled: true,
+        bevelThickness: 0.004,
+        bevelSize: 0.003,
+        bevelSegments: 3
+      });
+      baseFrontGeo.translate(0, 0, -baseWidth / 2);
+      baseFrontGeo.rotateY(-Math.PI / 2);
+      const baseFrontMesh = new THREE.Mesh(baseFrontGeo, matCharcoal);
+      baseFrontMesh.castShadow = true;
+      baseFrontMesh.receiveShadow = true;
+      robot.add(baseFrontMesh);
+
+      // Rear lower chassis section (behind wheel well)
+      const baseRearShape = new THREE.Shape();
+      baseRearShape.moveTo(DIM.zBaseBack, DIM.yBaseBot);
+      baseRearShape.lineTo(zWellBack, DIM.yBaseBot);
+      baseRearShape.lineTo(zWellBack, yC);
+      baseRearShape.absarc(zC, yC, archR, Math.PI, aBack, true);
+      baseRearShape.lineTo(DIM.zBaseBack, yColBot);
+      baseRearShape.closePath();
+
+      const baseRearGeo = new THREE.ExtrudeGeometry(baseRearShape, {
+        depth: baseWidth,
+        bevelEnabled: true,
+        bevelThickness: 0.004,
+        bevelSize: 0.003,
+        bevelSegments: 3
+      });
+      baseRearGeo.translate(0, 0, -baseWidth / 2);
+      baseRearGeo.rotateY(-Math.PI / 2);
+      const baseRearMesh = new THREE.Mesh(baseRearGeo, matCharcoal);
+      baseRearMesh.castShadow = true;
+      baseRearMesh.receiveShadow = true;
+      robot.add(baseRearMesh);
+
+      // Solid recessed inner undercarriage core between the left and right wheel wells (no hollow gaps!)
+      const innerCore = new THREE.Mesh(
+        new THREE.BoxGeometry(DIM.xBaseHalf * 2 - 0.048, yColBot - DIM.yBaseBot + 0.035, DIM.zBaseFront - DIM.zBaseBack - 0.025),
+        matCharcoalDeep
+      );
+      innerCore.position.set(0, (DIM.yBaseBot + yColBot) * 0.5 + 0.015, (DIM.zBaseFront + DIM.zBaseBack) * 0.5);
+      innerCore.castShadow = true;
+      innerCore.receiveShadow = true;
+      robot.add(innerCore);
+
+      // Sleek matte-black wheel-arch fender eyebrows over inner half of each wheel (clearly visible in front 3/4, flush under white arch in profile!)
+      for (const side of [-1, 1]) {
+        const fenderShape = new THREE.Shape();
+        const rIn = archR - 0.005;
+        const rOut = archR + 0.003;
+        fenderShape.absarc(zC, yC, rOut, aFront - 0.12, aBack + 0.12, false);
+        fenderShape.absarc(zC, yC, rIn, aBack + 0.12, aFront - 0.12, true);
+        fenderShape.closePath();
+        const fGeo = new THREE.ExtrudeGeometry(fenderShape, {
+          depth: 0.044,
+          bevelEnabled: true,
+          bevelThickness: 0.002,
+          bevelSize: 0.0018,
+          bevelSegments: 2
+        });
+        fGeo.rotateY(-Math.PI / 2); // width goes toward -X
+        const fender = new THREE.Mesh(fGeo, matMatteBlack);
+        fender.position.x = side > 0 ? DIM.xHalfBot + 0.032 : -(DIM.xHalfBot - 0.012);
+        fender.castShadow = true;
+        robot.add(fender);
+
+        // Dark recessed wheel arch trim band flush with the white collar cutout
+        const trimShape = new THREE.Shape();
+        trimShape.absarc(zC, yC, archR + 0.001, aFront - 0.03, aBack + 0.03, false);
+        trimShape.absarc(zC, yC, archR - 0.007, aBack + 0.03, aFront - 0.03, true);
+        trimShape.closePath();
+        const trimGeo = new THREE.ExtrudeGeometry(trimShape, { depth: 0.012, bevelEnabled: false });
+        trimGeo.rotateY(-Math.PI / 2);
+        const trim = new THREE.Mesh(trimGeo, matCharcoalDeep);
+        trim.position.x = side > 0 ? DIM.xHalfBot + 0.005 : -(DIM.xHalfBot - 0.007);
+        robot.add(trim);
+      }
+
+      // Lower Front Bumper Details (4 corner screws + 5-slot recessed louver grille)
+      const frontBaseGroup = new THREE.Group();
+      frontBaseGroup.position.set(0, (DIM.yBaseBot + yColBot) * 0.5, DIM.zBaseFront + 0.003);
+      robot.add(frontBaseGroup);
+
+      const frontLouver = createLouverGrille(0.168, 0.088, 5, 0.009);
+      frontLouver.position.set(0, 0.002, 0.001);
+      frontBaseGroup.add(frontLouver);
+
+      // 4 silver screws on dark front bumper
+      for (const sx of [-0.205, 0.205]) {
+        for (const sy of [0.056, -0.056]) {
+          const sc = createScrew(0.95);
+          sc.position.set(sx, sy, 0.001);
+          frontBaseGroup.add(sc);
+        }
+      }
+      // 2 silver screws on the white front collar band right above the dark bumper (exact match to front_base.png!)
+      for (const sx of [-0.204, 0.204]) {
+        const sc = createScrew(1.0);
+        sc.position.set(sx, DIM.yBaseTop + 0.029, 0.2462);
+        robot.add(sc);
+      }
+
+      // Lower Rear Base Details (recessed 6-slot louver grille + lower strip seam + 6 silver screws!)
+      const rearBaseGroup = new THREE.Group();
+      rearBaseGroup.position.set(0, (DIM.yBaseBot + DIM.yCollarTop) * 0.5, DIM.zBaseBack - 0.003);
+      rearBaseGroup.rotation.y = Math.PI;
+      robot.add(rearBaseGroup);
+
+      // Solid dark charcoal rear lower fascia covering Y = 0.055 .. 0.272 (matches back_base.png where dark plate goes full height up to horizontal seam!)
+      const rearLowerFascia = new THREE.Mesh(
+        new THREE.BoxGeometry(DIM.xBaseHalf * 2 + 0.004, DIM.yCollarTop - DIM.yBaseBot - 0.002, 0.012),
+        matCharcoal
+      );
+      rearLowerFascia.position.set(0, 0, -0.003);
+      rearLowerFascia.castShadow = true;
+      rearLowerFascia.receiveShadow = true;
+      rearBaseGroup.add(rearLowerFascia);
+
+      // Narrow bottom bumper strip seam at Y = 0.095 (exact match to back_base.png!)
+      const rearBottomSeam = new THREE.Mesh(
+        new THREE.BoxGeometry(DIM.xBaseHalf * 2 + 0.006, 0.003, 0.004),
+        matMatteBlack
+      );
+      rearBottomSeam.position.set(0, 0.095 - (DIM.yBaseBot + DIM.yCollarTop) * 0.5, 0.003);
+      rearBaseGroup.add(rearBottomSeam);
+
+      // 6-slot horizontal exhaust louver grille (centered in back_base.png)
+      const rearLouver = createLouverGrille(0.214, 0.114, 6, 0.010);
+      rearLouver.position.set(0, 0.016, 0.0035);
+      rearBaseGroup.add(rearLouver);
+
+      // 6 silver screws on lower rear base (top pair, mid pair, bottom strip pair — exact match to back_base.png!)
+      const rearBaseCenterY = (DIM.yBaseBot + DIM.yCollarTop) * 0.5;
+      for (const sx of [-0.204, 0.204]) {
+        for (const yAbs of [0.246, 0.122, 0.075]) {
+          const sc = createScrew(0.95);
+          sc.position.set(sx, yAbs - rearBaseCenterY, 0.0035);
+          rearBaseGroup.add(sc);
+        }
+      }
+
+      // Lower side skirt screws (front & rear corners on both left & right sides, matching side_white_base & side_dark_base)
+      for (const side of [-1, 1]) {
+        const xS = side * (DIM.xBaseHalf + 0.003);
+        const rotY = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        const screwCoords = [
+          // Dark skirt front & rear top/bottom screws
+          { z: DIM.zBaseFront - 0.022, y: 0.194 },
+          { z: DIM.zBaseFront - 0.022, y: 0.076 },
+          { z: DIM.zBaseBack + 0.022, y: 0.194 },
+          { z: DIM.zBaseBack + 0.022, y: 0.076 },
+          // White collar front & rear screws
+          { z: DIM.zBaseFront - 0.028, y: 0.244 },
+          { z: DIM.zBaseBack + 0.020, y: 0.244 }
+        ];
+        for (const p of screwCoords) {
+          const sc = createScrew(0.88);
+          sc.position.set(xS, p.y, p.z);
+          sc.rotation.y = rotY;
+          robot.add(sc);
+        }
+      }
+    }
+    buildLowerCollarAndBase();
+
+    // -------------------------------------------------------------------------
+    // 6C. FRONT FACE ASSEMBLY (SLOPED BACK 16.12° — EXACT IMAGE 1 MATCH)
+    // -------------------------------------------------------------------------
+    function buildFrontFace() {
+      const frontGroup = new THREE.Group();
+      // Anchor at bottom-center of sloped front face (Y = 0.272, Z = +0.240)
+      frontGroup.position.set(0, DIM.yCollarTop, DIM.zFrontBot);
+      // Tilt backward around X so local +Y climbs along the front panel and local +Z is outward normal
+      frontGroup.rotation.x = -angleFront;
+      robot.add(frontGroup);
+
+      const slopeLen = Math.hypot(torsoH, DIM.zFrontBot - DIM.zFrontTop); // ~0.735 m
+
+      // 1. Top-left & top-right silver button-head screws
+      for (const sx of [-0.146, 0.146]) {
+        const sc = createScrew(1.0);
+        sc.position.set(sx, slopeLen - 0.044, 0.0012);
+        frontGroup.add(sc);
+      }
+
+      // 2. Upper-left circular proximity/ambient sensor port (exact match to front_mid.png)
+      const sensorRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0086, 0.0092, 0.0026, 24),
+        matMatteBlack
+      );
+      sensorRing.rotation.x = Math.PI / 2;
+      sensorRing.position.set(-0.048, slopeLen - 0.088, 0.0009);
+      frontGroup.add(sensorRing);
+
+      const sensorLens = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0066, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        matGlassLens
+      );
+      sensorLens.rotation.x = Math.PI / 2;
+      sensorLens.position.set(-0.048, slopeLen - 0.088, 0.0018);
+      frontGroup.add(sensorLens);
+
+      // 3. Upper-right hexagonal perforated speaker grille (exact match to front_mid.png)
+      const speakerTex = createPerforationTexture({
+        cols: 11,
+        rows: 7,
+        staggered: true,
+        shape: 'hex',
+        holeRatio: 0.62,
+        rimLight: 'rgba(255,255,255,0.35)',
+        padX: 0.08,
+        padY: 0.08
+      });
+      const speakerMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.076, 0.050),
+        new THREE.MeshStandardMaterial({
+          map: speakerTex,
+          transparent: true,
+          roughness: 1.0,
+          envMapIntensity: 0.05,
+          polygonOffset: true,
+          polygonOffsetFactor: -2
+        })
+      );
+      speakerMesh.position.set(0.056, slopeLen - 0.088, 0.0014);
+      frontGroup.add(speakerMesh);
+
+      // 4. Interactive Touchscreen Module (jet-black rounded bezel + vivid anti-glare LCD)
+      const screenCenterV = 0.432;
+      const bezelW = 0.290;
+      const bezelH = 0.332;
+      const bezelShape = createRoundedRectShape(bezelW, bezelH, 0.018);
+      const bezelGeo = new THREE.ExtrudeGeometry(bezelShape, {
+        depth: 0.005,
+        bevelEnabled: true,
+        bevelThickness: 0.002,
+        bevelSize: 0.002,
+        bevelSegments: 3
+      });
+      const bezelMesh = new THREE.Mesh(bezelGeo, matVisorBlack);
+      bezelMesh.position.set(0, screenCenterV, 0.0005);
+      bezelMesh.castShadow = true;
+      frontGroup.add(bezelMesh);
+
+      const uiTex = createTouchscreenTexture();
+      const lcdW = 0.254;
+      const lcdH = 0.292;
+      const lcdShape = createRoundedRectShape(lcdW, lcdH, 0.006);
+      // Normalize UVs on ShapeGeometry to [0..1]
+      const lcdGeo = new THREE.ShapeGeometry(lcdShape, 12);
+      const posAttr = lcdGeo.attributes.position;
+      const uvArr = new Float32Array(posAttr.count * 2);
+      for (let i = 0; i < posAttr.count; i++) {
+        uvArr[i * 2] = (posAttr.getX(i) + lcdW / 2) / lcdW;
+        uvArr[i * 2 + 1] = (posAttr.getY(i) + lcdH / 2) / lcdH;
+      }
+      lcdGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+
+      const lcdMat = new THREE.MeshBasicMaterial({
+        map: uiTex,
+        toneMapped: false
+      });
+      const lcdMesh = new THREE.Mesh(lcdGeo, lcdMat);
+      lcdMesh.position.set(0, screenCenterV, 0.0076);
+      frontGroup.add(lcdMesh);
+
+      // 5. Two silver screws directly below the touchscreen (exact match to front_mid.png)
+      for (const sx of [-0.108, 0.108]) {
+        const sc = createScrew(1.0);
+        sc.position.set(sx, 0.238, 0.0012);
+        frontGroup.add(sc);
+      }
+
+      // 6. Lower front printed "RoboDoc MAYA+" matte navy logo with dark-outlined cyan cross
+      const logoTex = createFrontLogoTexture();
+      const logoMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.214, 0.107),
+        new THREE.MeshStandardMaterial({
+          map: logoTex,
+          transparent: true,
+          roughness: 0.82,
+          metalness: 0.0,
+          envMapIntensity: 0.18,
+          polygonOffset: true,
+          polygonOffsetFactor: -2
+        })
+      );
+      logoMesh.position.set(0.004, 0.128, 0.0012);
+      frontGroup.add(logoMesh);
+    }
+    buildFrontFace();
+
+    // -------------------------------------------------------------------------
+    // 6D. BACK FACE ASSEMBLY (NEAR-VERTICAL 1.14° — EXACT IMAGE 2 MATCH)
+    // -------------------------------------------------------------------------
+    function buildBackFace() {
+      const backGroup = new THREE.Group();
+      backGroup.position.set(0, DIM.yCollarTop, DIM.zBackBot);
+      // Local +Z points backward (-Z world), local +X points to viewer's right (-X world), local +Y climbs inward along back slope!
+      // In Three.js default Euler 'XYZ' (M = Rx * Ry * Rz): Ry(PI) flips X & Z, then Rx(+angleBack) tilts +Y inward toward +Z and +Z slightly up!
+      backGroup.rotation.y = Math.PI;
+      backGroup.rotation.x = angleBack;
+      robot.add(backGroup);
+
+      const backSlopeLen = Math.hypot(torsoH, DIM.zBackTop - DIM.zBackBot); // ~0.706 m
+      const borderMargin = 0.023;
+      const bwBot = DIM.xHalfBot - borderMargin; // 0.225
+      const bwTop = DIM.xHalfTop - borderMargin; // 0.155
+
+      // 1. Dark charcoal trapezoidal rear plate inset inside white body borders
+      const backPlateShape = createRoundedPolygonShape([
+        [-bwBot, 0.002],
+        [bwBot, 0.002],
+        [bwTop, backSlopeLen - 0.020],
+        [-bwTop, backSlopeLen - 0.020]
+      ], 0.015);
+      const backPlateGeo = new THREE.ExtrudeGeometry(backPlateShape, {
+        depth: 0.003,
+        bevelEnabled: true,
+        bevelThickness: 0.0015,
+        bevelSize: 0.0015,
+        bevelSegments: 2
+      });
+      const backPlate = new THREE.Mesh(backPlateGeo, matCharcoal);
+      backPlate.position.z = 0.0005;
+      backPlate.castShadow = true;
+      backPlate.receiveShadow = true;
+      backGroup.add(backPlate);
+
+      // 2. Eight perimeter silver screws along the sloped edges of the backplate (exact match to back_mid.png!)
+      const screwLevels = [0.658, 0.448, 0.194, 0.026];
+      for (const v of screwLevels) {
+        const frac = THREE.MathUtils.clamp(v / (backSlopeLen - 0.020), 0, 1);
+        const halfW = THREE.MathUtils.lerp(bwBot, bwTop, frac) - 0.022;
+        for (const s of [-1, 1]) {
+          const sc = createScrew(0.95);
+          sc.position.set(s * halfW, v, 0.0051);
+          backGroup.add(sc);
+        }
+      }
+
+      // 3. Upper Rear Perforated Exhaust Matrix (19 x 9 crisp deep-black circular holes)
+      const rearVentTex = createPerforationTexture({
+        cols: 19,
+        rows: 9,
+        staggered: false,
+        shape: 'rect',
+        holeRatio: 0.67,
+        rimLight: 'rgba(255,255,255,0.06)',
+        padX: 0.04,
+        padY: 0.06
+      });
+      const rearVent = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.214, 0.106),
+        new THREE.MeshStandardMaterial({
+          map: rearVentTex,
+          transparent: true,
+          roughness: 1.0,
+          metalness: 0.0,
+          envMapIntensity: 0.0,
+          polygonOffset: true,
+          polygonOffsetFactor: -2
+        })
+      );
+      rearVent.position.set(0, 0.560, 0.0056);
+      backGroup.add(rearVent);
+
+      // 4. Lockable Service / Battery Compartment Door (rounded panel + dark gap seam + chrome key lock on right!)
+      const doorCenterY = 0.324;
+      const doorW = 0.236, doorH = 0.184;
+      // Dark recessed shadow gap behind door (sits proud of backPlate at +0.0050 so shadow groove is crisp!)
+      const gapMesh = new THREE.Mesh(
+        new THREE.ShapeGeometry(createRoundedRectShape(doorW + 0.007, doorH + 0.007, 0.013)),
+        matMatteBlack
+      );
+      gapMesh.position.set(0, doorCenterY, 0.0053);
+      backGroup.add(gapMesh);
+
+      const doorGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(doorW, doorH, 0.011), {
+        depth: 0.0022,
+        bevelEnabled: true,
+        bevelThickness: 0.001,
+        bevelSize: 0.001,
+        bevelSegments: 2
+      });
+      const doorMesh = new THREE.Mesh(doorGeo, matCharcoal);
+      doorMesh.position.set(0, doorCenterY, 0.0056);
+      doorMesh.receiveShadow = true;
+      backGroup.add(doorMesh);
+
+      // Chrome circular tubular/cam key lock on right side of door (exact match to back_mid.png)
+      const lockGroup = new THREE.Group();
+      lockGroup.position.set(0.092, doorCenterY - 0.006, 0.0094);
+      backGroup.add(lockGroup);
+
+      const lockOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0125, 0.0045, 24), matChrome);
+      lockOuter.rotation.x = Math.PI / 2;
+      lockGroup.add(lockOuter);
+
+      const lockCore = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.0055, 20), matStainless);
+      lockCore.rotation.x = Math.PI / 2;
+      lockGroup.add(lockCore);
+
+      const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.0026, 0.0082, 0.002), matMatteBlack);
+      keyhole.position.z = 0.0024;
+      lockGroup.add(keyhole);
+
+      // 5. Deeply Recessed Rear I/O & Power Control Bay (Y ≈ 0.318 .. 0.408 -> local v = 0.046 .. 0.136)
+      const ioCenterY = 0.095;
+      const ioW = 0.244, ioH = 0.088;
+
+      // Outer beveled frame around recessed bay (stands proud to +0.0115 to create real recess depth!)
+      const ioOuter = createRoundedRectShape(ioW + 0.016, ioH + 0.016, 0.016);
+      const ioInner = createRoundedRectShape(ioW, ioH, 0.012);
+      ioOuter.holes.push(ioInner);
+      const ioBezel = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(ioOuter, {
+          depth: 0.005,
+          bevelEnabled: true,
+          bevelThickness: 0.002,
+          bevelSize: 0.002,
+          bevelSegments: 2
+        }),
+        matCharcoalDeep
+      );
+      ioBezel.position.set(0, ioCenterY, 0.0045);
+      backGroup.add(ioBezel);
+
+      // Deep matte-black recessed cavity backing
+      const ioBacking = new THREE.Mesh(
+        new THREE.ShapeGeometry(ioInner),
+        matMatteBlack
+      );
+      ioBacking.position.set(0, ioCenterY, 0.0055);
+      backGroup.add(ioBacking);
+
+      // Subtle inner mounting face inside bay
+      const ioPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(ioW - 0.012, ioH - 0.012, 0.0015),
+        matCharcoalDeep
+      );
+      ioPlate.position.set(0, ioCenterY, 0.0064);
+      backGroup.add(ioPlate);
+
+      const portsGroup = new THREE.Group();
+      portsGroup.position.set(0, ioCenterY, 0.0074);
+      backGroup.add(portsGroup);
+
+      // PORT 1 (Far Left): Red Illuminated Rocker Power Switch ("|" / "O")
+      const swHousing = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.042, 0.006), matMatteBlack);
+      swHousing.position.set(-0.088, 0, 0.002);
+      portsGroup.add(swHousing);
+
+      const rockerTex = createRockerSwitchTexture();
+      const rockerMat = new THREE.MeshStandardMaterial({
+        map: rockerTex,
+        emissive: 0x991210,
+        emissiveIntensity: 0.42,
+        roughness: 0.30,
+        metalness: 0.05
+      });
+      const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.032, 0.008), rockerMat);
+      rocker.position.set(-0.088, 0, 0.005);
+      rocker.rotation.x = -0.14; // subtle rocker tilt
+      portsGroup.add(rocker);
+
+      // PORT 2: DC Barrel Charging Jack
+      const dcCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0125, 0.005, 22), matMatteBlack);
+      dcCollar.rotation.x = Math.PI / 2;
+      dcCollar.position.set(-0.049, 0, 0.002);
+      portsGroup.add(dcCollar);
+
+      const dcHole = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.0055, 18), new THREE.MeshBasicMaterial({ color: 0x040506 }));
+      dcHole.rotation.x = Math.PI / 2;
+      dcHole.position.set(-0.049, 0, 0.0025);
+      portsGroup.add(dcHole);
+
+      const dcPin = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.005, 12), matChrome);
+      dcPin.rotation.x = Math.PI / 2;
+      dcPin.position.set(-0.049, 0, 0.003);
+      portsGroup.add(dcPin);
+
+      // PORT 3 & 4: Dual Vertical USB 3.0 Type-A Ports with Blue Tongues
+      for (const ux of [-0.013, 0.013]) {
+        const usbShell = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.030, 0.004), matStainless);
+        usbShell.position.set(ux, 0, 0.0018);
+        portsGroup.add(usbShell);
+
+        const usbCavity = new THREE.Mesh(new THREE.BoxGeometry(0.0108, 0.0265, 0.0042), new THREE.MeshBasicMaterial({ color: 0x050608 }));
+        usbCavity.position.set(ux, 0, 0.0022);
+        portsGroup.add(usbCavity);
+
+        const usbTongue = new THREE.Mesh(new THREE.BoxGeometry(0.0042, 0.0235, 0.0038), matUsbBlue);
+        usbTongue.position.set(ux + 0.0018, 0, 0.0028);
+        portsGroup.add(usbTongue);
+      }
+
+      // PORT 5: RJ45 Ethernet Jack (Metallic Shield + Stepped Cavity + Green/Amber Link LEDs)
+      const rjX = 0.050;
+      const rjShield = new THREE.Mesh(new THREE.BoxGeometry(0.031, 0.029, 0.005), matStainless);
+      rjShield.position.set(rjX, 0, 0.0022);
+      portsGroup.add(rjShield);
+
+      const rjHole = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.020, 0.0052), new THREE.MeshBasicMaterial({ color: 0x050608 }));
+      rjHole.position.set(rjX, -0.0015, 0.0028);
+      portsGroup.add(rjHole);
+
+      const rjNotch = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.006, 0.0052), new THREE.MeshBasicMaterial({ color: 0x050608 }));
+      rjNotch.position.set(rjX, 0.0095, 0.0028);
+      portsGroup.add(rjNotch);
+
+      const ledG = new THREE.Mesh(new THREE.BoxGeometry(0.0048, 0.0036, 0.0054), matLedGreen);
+      ledG.position.set(rjX - 0.010, 0.0105, 0.0029);
+      portsGroup.add(ledG);
+
+      const ledA = new THREE.Mesh(new THREE.BoxGeometry(0.0048, 0.0036, 0.0054), matLedAmber);
+      ledA.position.set(rjX + 0.010, 0.0105, 0.0029);
+      portsGroup.add(ledA);
+
+      // PORT 6 (Far Right): Trapezoidal HDMI Port
+      const hdmiX = 0.094;
+      const hdmiShape = new THREE.Shape();
+      hdmiShape.moveTo(-0.015, 0.0065);
+      hdmiShape.lineTo(0.015, 0.0065);
+      hdmiShape.lineTo(0.015, -0.0015);
+      hdmiShape.lineTo(0.0105, -0.0065);
+      hdmiShape.lineTo(-0.0105, -0.0065);
+      hdmiShape.lineTo(-0.015, -0.0015);
+      hdmiShape.closePath();
+
+      const hdmiShell = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(hdmiShape, { depth: 0.004, bevelEnabled: false }),
+        matStainless
+      );
+      hdmiShell.position.set(hdmiX, 0, 0.0005);
+      portsGroup.add(hdmiShell);
+
+      const hdmiInner = new THREE.Mesh(
+        new THREE.ShapeGeometry(hdmiShape),
+        new THREE.MeshBasicMaterial({ color: 0x050608 })
+      );
+      hdmiInner.scale.set(0.82, 0.72, 1);
+      hdmiInner.position.set(hdmiX, 0, 0.0048);
+      portsGroup.add(hdmiInner);
+
+      const hdmiBar = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.0022, 0.002), matCharcoal);
+      hdmiBar.position.set(hdmiX, 0.0004, 0.0049);
+      portsGroup.add(hdmiBar);
+    }
+    buildBackFace();
+
+    // -------------------------------------------------------------------------
+    // 6E. LEFT (-X, WHITE REF) & RIGHT (+X, DARK REF) SIDE PANELS & HATCHES
+    // -------------------------------------------------------------------------
+    const sideSwitchables = {
+      leftDarkInset: null,
+      rightDarkInset: null,
+      leftRearDarkStrip: null,
+      rightRearDarkStrip: null,
+      leftVentMesh: null,
+      rightVentMesh: null,
+      ventTexDark: null,
+      ventTexWhite: null
+    };
+
+    sideSwitchables.ventTexDark = createPerforationTexture({
+      cols: 14,
+      rows: 11,
+      staggered: true,
+      shape: 'trapezoid',
+      holeRatio: 0.66,
+      rimLight: 'rgba(255,255,255,0.06)',
+      padX: 0.05,
+      padY: 0.05
+    });
+    sideSwitchables.ventTexWhite = createPerforationTexture({
+      cols: 15,
+      rows: 8,
+      staggered: true,
+      shape: 'rect',
+      holeRatio: 0.62,
+      rimLight: 'rgba(255,255,255,0.35)',
+      padX: 0.05,
+      padY: 0.05
+    });
+
+    function buildSideAssembly(sideSign) {
+      // sideSign = +1 -> Robot's Left / Viewer's Right from front (Image 4: Dark Charcoal Inset)
+      // sideSign = -1 -> Robot's Right / Viewer's Left from front (Image 3: White Shell Side)
+      const sideGroup = new THREE.Group();
+      sideGroup.position.set(sideSign * DIM.xHalfBot, DIM.yCollarTop, 0);
+      // Tilt inward along the 5.66° side taper!
+      sideGroup.rotation.z = sideSign * angleSide;
+      robot.add(sideGroup);
+
+      // Local coordinate plane on side face:
+      // Let's orient a child panelGroup so local +Z points OUTWARD from the robot,
+      // local +Y climbs UP the sloped side face (0 .. sideSlopeLen),
+      // and local +X points toward the REAR (-Z world) on +X side, or FRONT (+Z world) on -X side!
+      // Wait: even cleaner -> keep explicit world-consistent Z mapping:
+      // For sideSign = +1 (+X face): rotateY(+PI/2) => local +Z -> +X (outward!), local +X -> -Z (rear!), local -X -> +Z (front!)
+      // For sideSign = -1 (-X face): rotateY(-PI/2) => local +Z -> -X (outward!), local +X -> +Z (front!), local -X -> -Z (rear!)
+      // Let's wrap with helper to convert world Z -> local X cleanly: localX = -sideSign * worldZ!
+      const panelGroup = new THREE.Group();
+      panelGroup.rotation.y = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+      sideGroup.add(panelGroup);
+
+      const toLocalX = (worldZ) => -sideSign * worldZ;
+      const sideSlopeLen = Math.hypot(torsoH, DIM.xHalfBot - DIM.xHalfTop); // ~0.7095 m
+
+      // 1. Dark Charcoal Sloped Trapezoidal Side Inset (matches Image 4 side_dark_full.png & Image 1 right side!)
+      const zFBot = DIM.zFrontBot - 0.042;
+      const zFTop = DIM.zFrontTop - 0.028;
+      const zBBot = DIM.zBackBot + 0.026;
+      const zBTop = DIM.zBackTop + 0.024;
+      const vInsetBot = 0.018;
+      const vInsetTop = sideSlopeLen - 0.016;
+
+      const insetPts = sideSign > 0
+        ? [
+            [toLocalX(zFBot), vInsetBot],
+            [toLocalX(zBBot), vInsetBot],
+            [toLocalX(zBTop), vInsetTop],
+            [toLocalX(zFTop), vInsetTop]
+          ]
+        : [
+            [toLocalX(zBBot), vInsetBot],
+            [toLocalX(zFBot), vInsetBot],
+            [toLocalX(zFTop), vInsetTop],
+            [toLocalX(zBTop), vInsetTop]
+          ];
+
+      const darkInsetShape = createRoundedPolygonShape(insetPts, 0.016);
+      const darkInsetGeo = new THREE.ExtrudeGeometry(darkInsetShape, {
+        depth: 0.0016,
+        bevelEnabled: true,
+        bevelThickness: 0.0009,
+        bevelSize: 0.001,
+        bevelSegments: 2
+      });
+      const darkInsetMesh = new THREE.Mesh(darkInsetGeo, matCharcoal);
+      darkInsetMesh.position.z = 0.0004;
+      darkInsetMesh.castShadow = true;
+      darkInsetMesh.receiveShadow = true;
+      panelGroup.add(darkInsetMesh);
+
+      // 2. Dark Rear Vertical Edge Wrap Strip + vertical edge fasteners (seen on Image 3 white side view along back edge)
+      const rearStripGroup = new THREE.Group();
+      const stripPts = sideSign > 0
+        ? [
+            [toLocalX(DIM.zBackBot + 0.022), 0.004],
+            [toLocalX(DIM.zBackBot - 0.001), 0.004],
+            [toLocalX(DIM.zBackTop - 0.001), sideSlopeLen - 0.018],
+            [toLocalX(DIM.zBackTop + 0.022), sideSlopeLen - 0.018]
+          ]
+        : [
+            [toLocalX(DIM.zBackBot - 0.001), 0.004],
+            [toLocalX(DIM.zBackBot + 0.022), 0.004],
+            [toLocalX(DIM.zBackTop + 0.022), sideSlopeLen - 0.018],
+            [toLocalX(DIM.zBackTop - 0.001), sideSlopeLen - 0.018]
+          ];
+      const rearStripMesh = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(createRoundedPolygonShape(stripPts, 0.004), { depth: 0.002, bevelEnabled: false }),
+        matCharcoal
+      );
+      rearStripMesh.position.z = 0.0006;
+      rearStripGroup.add(rearStripMesh);
+
+      for (const rv of [0.055, 0.215, 0.455, 0.640]) {
+        const frac = rv / sideSlopeLen;
+        const wz = THREE.MathUtils.lerp(DIM.zBackBot, DIM.zBackTop, frac) + 0.011;
+        const rsc = createScrew(0.76);
+        rsc.position.set(toLocalX(wz), rv, 0.0028);
+        rearStripGroup.add(rsc);
+      }
+      panelGroup.add(rearStripGroup);
+
+      // 3. Upper Side Screws (2x near top corners of side panel)
+      for (const wz of [DIM.zFrontTop - 0.056, DIM.zBackTop + 0.042]) {
+        const sc = createScrew(0.88);
+        sc.position.set(toLocalX(wz), sideSlopeLen - 0.042, 0.0031);
+        panelGroup.add(sc);
+      }
+
+      // 4. Upper Side Perforated Ventilation Grid (UV-flipped cleanly on -X side so front-facing normals are never culled!)
+      const isRightDark = sideSign > 0;
+      const ventGeo = new THREE.PlaneGeometry(0.164, 0.132);
+      if (sideSign < 0) {
+        const uv = ventGeo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, 1.0 - uv.getX(i));
+        uv.needsUpdate = true;
+      }
+      const ventMat = new THREE.MeshStandardMaterial({
+        map: isRightDark ? sideSwitchables.ventTexDark : sideSwitchables.ventTexWhite,
+        transparent: true,
+        roughness: 1.0,
+        metalness: 0.0,
+        envMapIntensity: 0.0,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      });
+      const ventMesh = new THREE.Mesh(ventGeo, ventMat);
+      ventMesh.position.set(toLocalX(-0.092), 0.548, 0.0038);
+      panelGroup.add(ventMesh);
+
+      // 5. Protruding Dark Charcoal Bolted Side Access Hatch (exact match to Image 1, 2, 3, 4!)
+      const hatchW = 0.244;
+      const hatchH = 0.214;
+      const hatchZCenter = -0.054;
+      const hatchVCenter = 0.180;
+
+      const hatchGroup = new THREE.Group();
+      hatchGroup.position.set(toLocalX(hatchZCenter), hatchVCenter, 0.003);
+      panelGroup.add(hatchGroup);
+
+      // Outer bevelled hatch surround rim
+      const hatchRimGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(hatchW + 0.012, hatchH + 0.012, 0.018), {
+        depth: 0.007,
+        bevelEnabled: true,
+        bevelThickness: 0.003,
+        bevelSize: 0.003,
+        bevelSegments: 3
+      });
+      const hatchRim = new THREE.Mesh(hatchRimGeo, matCharcoalDeep);
+      hatchRim.castShadow = true;
+      hatchRim.receiveShadow = true;
+      hatchGroup.add(hatchRim);
+
+      // Main hatch door cover plate
+      const hatchCoverGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(hatchW - 0.004, hatchH - 0.004, 0.014), {
+        depth: 0.004,
+        bevelEnabled: true,
+        bevelThickness: 0.0018,
+        bevelSize: 0.0018,
+        bevelSegments: 2
+      });
+      const hatchCover = new THREE.Mesh(hatchCoverGeo, matCharcoal);
+      hatchCover.position.z = 0.008;
+      hatchCover.castShadow = true;
+      hatchCover.receiveShadow = true;
+      hatchGroup.add(hatchCover);
+
+      // 4 stainless corner screws on the side hatch
+      for (const hx of [-(hatchW / 2 - 0.022), (hatchW / 2 - 0.022)]) {
+        for (const hy of [-(hatchH / 2 - 0.022), (hatchH / 2 - 0.022)]) {
+          const sc = createScrew(0.95);
+          sc.position.set(hx, hy, 0.0138);
+          hatchGroup.add(sc);
+        }
+      }
+
+      // Recessed Vertical Finger-Pull Latch on the REAR edge of the hatch (matches side_white & side_dark!)
+      const latchLocalX = sideSign > 0 ? (hatchW / 2 - 0.026) : -(hatchW / 2 - 0.026);
+      const latchY = -0.012;
+      const latchPocket = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(createRoundedRectShape(0.024, 0.044, 0.005), { depth: 0.002, bevelEnabled: false }),
+        matMatteBlack
+      );
+      latchPocket.position.set(latchLocalX, latchY, 0.0128);
+      hatchGroup.add(latchPocket);
+
+      // Raised slim thumb grip tab inside the latch pocket
+      const latchTab = new THREE.Mesh(
+        new THREE.BoxGeometry(0.009, 0.032, 0.004),
+        matCharcoal
+      );
+      latchTab.position.set(latchLocalX - sideSign * 0.006, latchY, 0.0146);
+      hatchGroup.add(latchTab);
+
+      if (sideSign > 0) {
+        sideSwitchables.rightDarkInset = darkInsetMesh;
+        sideSwitchables.rightRearDarkStrip = rearStripGroup;
+        sideSwitchables.rightVentMesh = ventMesh;
+      } else {
+        sideSwitchables.leftDarkInset = darkInsetMesh;
+        sideSwitchables.leftRearDarkStrip = rearStripGroup;
+        sideSwitchables.leftVentMesh = ventMesh;
+      }
+    }
+
+    buildSideAssembly(1);  // +X = Viewer's Right (Dark Charcoal Ref, Image 4 & Image 1)
+    buildSideAssembly(-1); // -X = Viewer's Left (White Shell Ref, Image 3)
+
+    function applySideMode(mode) {
+      const leftIsDark = mode === 'dark';
+      const rightIsDark = mode === 'dual' || mode === 'dark';
+
+      sideSwitchables.leftDarkInset.visible = leftIsDark;
+      sideSwitchables.leftRearDarkStrip.visible = !leftIsDark;
+      sideSwitchables.leftVentMesh.material.map = leftIsDark ? sideSwitchables.ventTexDark : sideSwitchables.ventTexWhite;
+      sideSwitchables.leftVentMesh.material.needsUpdate = true;
+
+      sideSwitchables.rightDarkInset.visible = rightIsDark;
+      sideSwitchables.rightRearDarkStrip.visible = !rightIsDark;
+      sideSwitchables.rightVentMesh.material.map = rightIsDark ? sideSwitchables.ventTexDark : sideSwitchables.ventTexWhite;
+      sideSwitchables.rightVentMesh.material.needsUpdate = true;
+    }
+    applySideMode('dual'); // Exact 4-view reference default!
+
+    // -------------------------------------------------------------------------
+    // 6F. DRIVE WHEELS (8-BOLT MACHINED ALUMINUM RIMS + TREADED TIRES) & CASTERS
+    // -------------------------------------------------------------------------
+    function buildDriveWheel(sideSign) {
+      const wheelGroup = new THREE.Group();
+      wheelGroup.position.set(sideSign * DIM.xWheel, DIM.rWheel, DIM.zWheel);
+      robot.add(wheelGroup);
+
+      // 1. Rounded-shoulder rubber tire via LatheGeometry (axis Y -> rotated to X!)
+      const R = DIM.rWheel;       // 0.121
+      const rRim = 0.072;
+      const hw = DIM.wWheel / 2;  // 0.040
+      const tirePts = [
+        new THREE.Vector2(rRim, -hw * 0.86),
+        new THREE.Vector2(rRim + 0.012, -hw * 0.96),
+        new THREE.Vector2(R - 0.014, -hw),
+        new THREE.Vector2(R - 0.004, -hw * 0.90),
+        new THREE.Vector2(R, -hw * 0.68),
+        new THREE.Vector2(R, hw * 0.68),
+        new THREE.Vector2(R - 0.004, hw * 0.90),
+        new THREE.Vector2(R - 0.014, hw),
+        new THREE.Vector2(rRim + 0.012, hw * 0.96),
+        new THREE.Vector2(rRim, hw * 0.86)
+      ];
+      const tireGeo = new THREE.LatheGeometry(tirePts, 64);
+      tireGeo.rotateZ(Math.PI / 2);
+      const tireMesh = new THREE.Mesh(tireGeo, matRubberTire);
+      tireMesh.castShadow = true;
+      tireMesh.receiveShadow = true;
+      wheelGroup.add(tireMesh);
+
+      // 2. Stepped machined aluminum rim outer barrel lip (visible on outer wheel face!)
+      const rimPts = [
+        new THREE.Vector2(0.056, -hw * 0.70),
+        new THREE.Vector2(rRim + 0.002, -hw * 0.70),
+        new THREE.Vector2(rRim + 0.002, hw * 0.86),
+        new THREE.Vector2(rRim - 0.005, hw * 0.88),
+        new THREE.Vector2(rRim - 0.010, hw * 0.74),
+        new THREE.Vector2(0.056, hw * 0.66)
+      ];
+      const rimGeo = new THREE.LatheGeometry(rimPts, 56);
+      rimGeo.rotateZ(sideSign > 0 ? -Math.PI / 2 : Math.PI / 2);
+      const rimMesh = new THREE.Mesh(rimGeo, matAluminumRim);
+      rimMesh.castShadow = true;
+      wheelGroup.add(rimMesh);
+
+      // 3. Recessed radial-brushed aluminum hub disc
+      const hubDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.062, 0.062, hw * 1.28, 48),
+        matBrushedHub
+      );
+      hubDisc.rotation.z = Math.PI / 2;
+      wheelGroup.add(hubDisc);
+
+      // 4. Outer face hub details: 8 circumferential socket-head hub bolts + raised center axle boss!
+      const faceX = sideSign * (hw * 0.65);
+      const faceGroup = new THREE.Group();
+      faceGroup.position.x = faceX;
+      faceGroup.rotation.y = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+      wheelGroup.add(faceGroup);
+
+      // Machined concentric step ring around bolt circle
+      const ringGroove = new THREE.Mesh(
+        new THREE.TorusGeometry(0.054, 0.0014, 10, 48),
+        matCharcoal
+      );
+      ringGroove.position.z = 0.0008;
+      faceGroup.add(ringGroove);
+
+      // 8 evenly spaced stainless hub bolts (exact count from side_dark_base & side_white_base!)
+      const boltCircleR = 0.042;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const bolt = createScrew(1.12);
+        bolt.position.set(Math.cos(ang) * boltCircleR, Math.sin(ang) * boltCircleR, 0.001);
+        faceGroup.add(bolt);
+      }
+
+      // Stepped central axle boss cap
+      const boss1 = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.006, 32), matAluminumRim);
+      boss1.rotation.x = Math.PI / 2;
+      boss1.position.z = 0.002;
+      faceGroup.add(boss1);
+
+      const boss2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.008, 24), matChrome);
+      boss2.rotation.x = Math.PI / 2;
+      boss2.position.z = 0.004;
+      faceGroup.add(boss2);
+
+      const axleNut = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.005, 6), matCharcoalDeep);
+      axleNut.rotation.x = Math.PI / 2;
+      axleNut.position.z = 0.007;
+      faceGroup.add(axleNut);
+
+      // Drive axle shaft connecting wheel into chassis
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.06, 20), matMatteBlack);
+      axle.rotation.z = Math.PI / 2;
+      axle.position.x = -sideSign * 0.045;
+      wheelGroup.add(axle);
+    }
+
+    buildDriveWheel(1);
+    buildDriveWheel(-1);
+
+    // Rear Swivel Caster Wheels (2x at rear underside, matching all 4 views!)
+    function buildRearCaster(sideSign) {
+      const cGroup = new THREE.Group();
+      cGroup.position.set(sideSign * DIM.xCaster, 0, DIM.zCaster);
+      robot.add(cGroup);
+
+      // Swivel mounting top plate
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.006, 20), matMatteBlack);
+      plate.position.set(0, DIM.yBaseBot, 0.008);
+      cGroup.add(plate);
+
+      // Stamped steel fork yoke arms
+      for (const fx of [-0.016, 0.016]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.030, 0.022), matCharcoalDeep);
+        arm.position.set(fx, DIM.rCaster + 0.012, 0.003);
+        arm.rotation.x = 0.25;
+        cGroup.add(arm);
+      }
+
+      // Black polyurethane caster wheel (touching floor Y = 0)
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(DIM.rCaster, DIM.rCaster, 0.022, 28),
+        matMatteBlack
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(0, DIM.rCaster, 0);
+      wheel.castShadow = true;
+      cGroup.add(wheel);
+
+      // Silver caster axle hub pin
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.036, 16), matStainless);
+      pin.rotation.z = Math.PI / 2;
+      pin.position.set(0, DIM.rCaster, 0);
+      cGroup.add(pin);
+    }
+
+    buildRearCaster(1);
+    buildRearCaster(-1);
+
+    // -------------------------------------------------------------------------
+    // 6G. PAN-TILT NECK & ROUNDED STADIUM CAMERA HEAD ASSEMBLY (Y = 0.978 .. 1.200)
+    // -------------------------------------------------------------------------
+    const neckTurntable = new THREE.Group();
+    neckTurntable.position.set(0, DIM.yTorsoTop, DIM.zHead);
+    robot.add(neckTurntable);
+
+    // 1. Wide matte-black lower turntable collar on top deck
+    const collarPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.104, 0.0),
+      new THREE.Vector2(0.102, 0.012),
+      new THREE.Vector2(0.088, 0.022),
+      new THREE.Vector2(0.060, 0.024),
+      new THREE.Vector2(0.0, 0.024)
+    ];
+    const neckBaseCollar = new THREE.Mesh(new THREE.LatheGeometry(collarPts, 48), matAnodizedBlack);
+    neckBaseCollar.castShadow = true;
+    neckBaseCollar.receiveShadow = true;
+    neckTurntable.add(neckBaseCollar);
+
+    // Tiny rear set-screw on lower neck collar (seen in back_head.png)
+    const collarRearPin = createScrew(0.65);
+    collarRearPin.position.set(0, 0.010, -0.101);
+    collarRearPin.rotation.y = Math.PI;
+    neckTurntable.add(collarRearPin);
+
+    // Rotating pan-head assembly pivot
+    const headPanGroup = new THREE.Group();
+    headPanGroup.name = 'CameraHeadPanPivot';
+    neckTurntable.add(headPanGroup);
+
+    // 2. Cylindrical anodized pan neck stem
+    const neckStem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.056, 0.058, DIM.yNeckStemTop - DIM.yNeckBaseTop + 0.006, 40),
+      matAnodizedBlack
+    );
+    neckStem.position.y = (DIM.yNeckBaseTop + DIM.yNeckStemTop) * 0.5 - DIM.yTorsoTop;
+    neckStem.castShadow = true;
+    headPanGroup.add(neckStem);
+
+    // 3. Upper stepped black tilt mount cradle right underneath head housing
+    const upperFlange = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.076, 0.068, 0.016, 40),
+      matAnodizedBlack
+    );
+    upperFlange.position.y = (DIM.yNeckStemTop + DIM.yHeadBot) * 0.5 - DIM.yTorsoTop;
+    upperFlange.castShadow = true;
+    headPanGroup.add(upperFlange);
+
+    // 4. White Rounded-Stadium Camera Head Enclosure
+    const headCenterY = (DIM.yHeadBot + DIM.yHeadTop) * 0.5 - DIM.yTorsoTop;
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, headCenterY, 0);
+    headPanGroup.add(headGroup);
+
+    const headBevel = 0.018;
+    const headBevelSize = headBevel * 0.72;
+    const headCoreDepth = DIM.dHead - headBevel * 2; // 0.228
+    const headProfileW = DIM.wHead - headBevel * 1.4;
+    const headProfileH = DIM.hHead - headBevel * 1.4;
+    const headOuterW = headProfileW + headBevelSize * 2;
+    const headOuterH = headProfileH + headBevelSize * 2;
+    const headProfileShape = createRoundedRectShape(headProfileW, headProfileH, 0.032);
+    const headShellGeo = new THREE.ExtrudeGeometry(headProfileShape, {
+      depth: headCoreDepth,
+      bevelEnabled: true,
+      bevelThickness: headBevel,
+      bevelSize: headBevelSize,
+      bevelSegments: 6,
+      curveSegments: 24
+    });
+    headShellGeo.translate(0, 0, -headCoreDepth / 2);
+    const headShellMesh = new THREE.Mesh(headShellGeo, matWhiteHead);
+    headShellMesh.castShadow = true;
+    headShellMesh.receiveShadow = true;
+    headGroup.add(headShellMesh);
+
+    // Subtle wrap-around enclosure parting seam grooves near front and rear bevels (seen in front_head & side_white_head)
+    for (const sz of [DIM.dHead * 0.5 - 0.044, -(DIM.dHead * 0.5 - 0.036)]) {
+      const seamShape = createRoundedRectShape(headOuterW + 0.0022, headOuterH + 0.0022, 0.041);
+      const seamHole = createRoundedRectShape(headOuterW - 0.003, headOuterH - 0.003, 0.038);
+      seamShape.holes.push(seamHole);
+      const seamRing = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(seamShape, { depth: 0.0018, bevelEnabled: false, curveSegments: 24 }),
+        new THREE.MeshStandardMaterial({ color: 0xb2b7bd, roughness: 0.7 })
+      );
+      seamRing.position.z = sz;
+      headGroup.add(seamRing);
+    }
+
+    // 5. Front Jet-Black Stadium Visor & Multi-Element Optical Camera Lens (exact match to front_head.png!)
+    const visorZ = DIM.dHead * 0.5 - 0.001;
+    const visorShape = createRoundedRectShape(0.278, 0.104, 0.027);
+    const visorGeo = new THREE.ExtrudeGeometry(visorShape, {
+      depth: 0.004,
+      bevelEnabled: true,
+      bevelThickness: 0.0015,
+      bevelSize: 0.0015,
+      bevelSegments: 3
+    });
+    const visorMesh = new THREE.Mesh(visorGeo, matVisorBlack);
+    visorMesh.position.z = visorZ - 0.002;
+    headGroup.add(visorMesh);
+
+    // Central optical camera lens assembly
+    const lensGroup = new THREE.Group();
+    lensGroup.position.set(0, 0, visorZ + 0.003);
+    headGroup.add(lensGroup);
+
+    // Outer anodized chamfered lens barrel
+    const barrelPts = [
+      new THREE.Vector2(0.035, 0.0),
+      new THREE.Vector2(0.035, 0.008),
+      new THREE.Vector2(0.031, 0.013),
+      new THREE.Vector2(0.025, 0.013),
+      new THREE.Vector2(0.022, 0.006),
+      new THREE.Vector2(0.017, 0.006),
+      new THREE.Vector2(0.015, 0.002)
+    ];
+    const barrelGeo = new THREE.LatheGeometry(barrelPts, 48);
+    barrelGeo.rotateX(Math.PI / 2);
+    const barrelMesh = new THREE.Mesh(barrelGeo, matAnodizedBlack);
+    lensGroup.add(barrelMesh);
+
+    // Subtle dark satin metallic lens trim ring
+    const lensRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0285, 0.0012, 12, 48),
+      new THREE.MeshStandardMaterial({ color: 0x4b5159, roughness: 0.32, metalness: 0.78 })
+    );
+    lensRing.position.z = 0.0128;
+    lensGroup.add(lensRing);
+
+    // Deep dark aperture cavity inside barrel
+    const apertureBack = new THREE.Mesh(
+      new THREE.CircleGeometry(0.020, 32),
+      new THREE.MeshBasicMaterial({ color: 0x030508 })
+    );
+    apertureBack.position.z = 0.003;
+    lensGroup.add(apertureBack);
+
+    // Inner optical pupil element (subtle teal-blue coating reflection)
+    const innerOptic = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0085, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.45),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x1a3b68,
+        emissive: 0x09162a,
+        emissiveIntensity: 0.6,
+        roughness: 0.05,
+        metalness: 0.2,
+        clearcoat: 1.0
+      })
+    );
+    innerOptic.rotation.x = Math.PI / 2;
+    innerOptic.position.z = 0.003;
+    lensGroup.add(innerOptic);
+
+    // Outer curved front glass element (crisp coated clearcoat reflection over deep optic barrel)
+    const frontGlass = new THREE.Mesh(
+      new THREE.SphereGeometry(0.023, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.34),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x1a3352,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.03,
+        metalness: 0.10,
+        ior: 1.52,
+        reflectivity: 1.0,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02
+      })
+    );
+    frontGlass.rotation.x = Math.PI / 2;
+    frontGlass.position.z = -0.009;
+    lensGroup.add(frontGlass);
+
+    // Left & Right Flanking IR / Depth Sensors on black front visor (x = ±0.088 m)
+    for (const sx of [-0.088, 0.088]) {
+      const irBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.0082, 0.009, 0.0035, 24), matAnodizedBlack);
+      irBezel.rotation.x = Math.PI / 2;
+      irBezel.position.set(sx, 0, visorZ + 0.003);
+      headGroup.add(irBezel);
+
+      const irDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0046, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x3b4858,
+          roughness: 0.08,
+          metalness: 0.45,
+          clearcoat: 1.0
+        })
+      );
+      irDot.rotation.x = Math.PI / 2;
+      irDot.position.set(sx, 0, visorZ + 0.0042);
+      headGroup.add(irDot);
+    }
+
+    // 6. Head Rear Panel: Inset Seam + Staggered Cooling Perforations + Center Fastener (exact match to back_head.png!)
+    const rearHeadZ = -DIM.dHead * 0.5;
+    const headBackSeamShape = createRoundedRectShape(0.282, 0.112, 0.026);
+    const headBackPlate = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(headBackSeamShape, {
+        depth: 0.002,
+        bevelEnabled: true,
+        bevelThickness: 0.0008,
+        bevelSize: 0.0008,
+        bevelSegments: 2
+      }),
+      matWhiteHead
+    );
+    headBackPlate.rotation.y = Math.PI;
+    headBackPlate.position.z = rearHeadZ + 0.001;
+    headGroup.add(headBackPlate);
+
+    const headRearVentTex = createPerforationTexture({
+      cols: 15,
+      rows: 5,
+      staggered: true,
+      shape: 'pill',
+      holeRatio: 0.62,
+      rimLight: 'rgba(255,255,255,0.35)',
+      padX: 0.05,
+      padY: 0.10
+    });
+    const headRearVent = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.156, 0.050),
+      new THREE.MeshStandardMaterial({
+        map: headRearVentTex,
+        transparent: true,
+        roughness: 1.0,
+        envMapIntensity: 0.05,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      })
+    );
+    headRearVent.rotation.y = Math.PI;
+    headRearVent.position.set(0, 0.010, rearHeadZ - 0.0032);
+    headGroup.add(headRearVent);
+
+    // Small recessed screw dot below rear head vent
+    const headRearScrew = createScrew(0.62);
+    headRearScrew.rotation.y = Math.PI;
+    headRearScrew.position.set(0, -0.032, rearHeadZ - 0.0028);
+    headGroup.add(headRearScrew);
+
+    // 7. Head Left & Right Side Staggered Perforated Vent Grilles + Side Fastener Pins (side_white_head & side_dark_head)
+    const headSideVentTex = createPerforationTexture({
+      cols: 12,
+      rows: 6,
+      staggered: true,
+      shape: 'pill',
+      holeRatio: 0.62,
+      rimLight: 'rgba(255,255,255,0.35)',
+      padX: 0.05,
+      padY: 0.08
+    });
+    for (const side of [-1, 1]) {
+      const sv = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.124, 0.060),
+        new THREE.MeshStandardMaterial({
+          map: headSideVentTex,
+          transparent: true,
+          roughness: 1.0,
+          envMapIntensity: 0.05,
+          polygonOffset: true,
+          polygonOffsetFactor: -2
+        })
+      );
+      sv.position.set(side * (headOuterW * 0.5 + 0.0012), 0.006, 0.004);
+      sv.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      headGroup.add(sv);
+
+      // Subtle side fastener near lower-center & front bevel
+      const sidePin = createScrew(0.58);
+      sidePin.position.set(side * (headOuterW * 0.5 + 0.0004), -0.044, 0.002);
+      sidePin.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      headGroup.add(sidePin);
+    }
+
+    // =========================================================================
+    // 7. SMOOTH CAMERA PRESETS & INTERACTIVE UI CONTROLS
+    // =========================================================================
+    const PRESETS = {
+      hero: {
+        label: '3/4 Hero View (Ref 1)',
+        pos: new THREE.Vector3(0.62, 0.72, 2.34),
+        target: new THREE.Vector3(0.0, 0.60, 0.0)
+      },
+      front: {
+        label: 'Front View (Ref 1)',
+        pos: new THREE.Vector3(0.0, 0.66, 2.45),
+        target: new THREE.Vector3(0.0, 0.60, 0.0)
+      },
+      back: {
+        label: 'Back View (Ref 2)',
+        pos: new THREE.Vector3(0.0, 0.64, -2.45),
+        target: new THREE.Vector3(0.0, 0.60, 0.0)
+      },
+      left: {
+        label: 'Left Side View — White Shell (Ref 3)',
+        pos: new THREE.Vector3(-2.45, 0.64, 0.0),
+        target: new THREE.Vector3(0.0, 0.60, -0.02)
+      },
+      right: {
+        label: 'Right Side View — Dark Inset (Ref 4)',
+        pos: new THREE.Vector3(2.45, 0.64, 0.0),
+        target: new THREE.Vector3(0.0, 0.60, -0.02)
+      },
+      top: {
+        label: 'Top Inspection View',
+        pos: new THREE.Vector3(0.0, 2.55, 0.72),
+        target: new THREE.Vector3(0.0, 0.62, -0.02)
+      }
+    };
+
+    let camAnim = null;
+    const viewLabelEl = document.getElementById('view-label');
+    const viewButtons = {
+      hero: document.getElementById('btn-hero'),
+      front: document.getElementById('btn-front'),
+      back: document.getElementById('btn-back'),
+      left: document.getElementById('btn-left'),
+      right: document.getElementById('btn-right'),
+      top: document.getElementById('btn-top')
+    };
+
+    function goToPreset(key, instant = false) {
+      const p = PRESETS[key];
+      if (!p) return;
+      Object.entries(viewButtons).forEach(([k, btn]) => btn.classList.toggle('active', k === key));
+      viewLabelEl.textContent = p.label;
+
+      if (instant) {
+        camera.position.copy(p.pos);
+        controls.target.copy(p.target);
+        controls.update();
+        camAnim = null;
+        return;
+      }
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: p.pos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: p.target.clone(),
+        startTime: performance.now(),
+        duration: 620
+      };
+    }
+
+    // Cancel transition if user grabs canvas
+    controls.addEventListener('start', () => { camAnim = null; });
+
+    Object.entries(viewButtons).forEach(([key, btn]) => {
+      btn.addEventListener('click', () => goToPreset(key));
+    });
+
+    const spinBtn = document.getElementById('btn-spin');
+    let spinning = false;
+    function toggleSpin() {
+      spinning = !spinning;
+      controls.autoRotate = spinning;
+      spinBtn.classList.toggle('active', spinning);
+      spinBtn.textContent = spinning ? 'Stop auto-rotate' : 'Auto-rotate';
+    }
+    spinBtn.addEventListener('click', toggleSpin);
+
+    const headPanSlider = document.getElementById('head-pan');
+    headPanSlider.addEventListener('input', (e) => {
+      headPanGroup.rotation.y = THREE.MathUtils.degToRad(Number(e.target.value));
+    });
+
+    const sideModeSel = document.getElementById('side-mode');
+    sideModeSel.addEventListener('change', (e) => applySideMode(e.target.value));
+
+    // Export .GLB using GLTFExporter
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const exporter = new GLTFExporter();
+      exporter.parse(
+        robot,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'RoboDoc_MAYA_Interactive_3D.glb';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+        },
+        (err) => console.error('GLB export error:', err),
+        { binary: true }
+      );
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.key === '1') goToPreset('hero');
+      else if (e.key === '2') goToPreset('front');
+      else if (e.key === '3') goToPreset('back');
+      else if (e.key === '4') goToPreset('left');
+      else if (e.key === '5') goToPreset('right');
+      else if (e.key === '6') goToPreset('top');
+      else if (e.key === 'r' || e.key === 'R') goToPreset('hero');
+      else if (e.code === 'Space') { e.preventDefault(); toggleSpin(); }
+    });
+
+    // Expose helper hook for quick view switching / inspection
+    window.__roboDocViewer = { goToPreset, applySideMode, setHeadPan: (deg) => { headPanSlider.value = deg; headPanGroup.rotation.y = THREE.MathUtils.degToRad(deg); } };
+
+    // Resize observer
+    const ro = new ResizeObserver(() => {
+      const w = stageEl.clientWidth;
+      const h = stageEl.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+    });
+    ro.observe(stageEl);
+
+    // Initialize view from optional URL query params (?view=hero|front|back|left|right|top&side=dual|dark|white)
+    const params = new URLSearchParams(window.location.search);
+    const initSide = params.get('side');
+    if (initSide && ['dual', 'dark', 'white'].includes(initSide)) {
+      sideModeSel.value = initSide;
+      applySideMode(initSide);
+    }
+    const initView = params.get('view');
+    goToPreset(initView && PRESETS[initView] ? initView : 'hero', true);
+    document.getElementById('loading').classList.add('hidden');
+
+    // Render loop
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (camAnim) {
+        const rawT = Math.min(1, (now - camAnim.startTime) / camAnim.duration);
+        const t = 1 - Math.pow(1 - rawT, 3); // cubic ease-out
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, t);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, t);
+        if (rawT >= 1) camAnim = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

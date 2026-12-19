@@ -1,0 +1,9 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/RoboDoc_MAYA_3D_Viewer.html",
+      "destination": "/index.html"
+    }
+  ]
+}
